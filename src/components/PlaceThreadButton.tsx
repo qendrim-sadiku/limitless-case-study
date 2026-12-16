@@ -1,5 +1,4 @@
-import { useRoom, useSelf } from "@liveblocks/react";
-import { useHasPermissionAccess } from "@liveblocks/react/_private";
+import { useSelf } from "@liveblocks/react";
 import { CommentPin, FloatingComposer } from "@liveblocks/react-ui";
 import { RefObject, useCallback, useEffect, useState } from "react";
 import { getImageAnchor, getThreadSide, ImageAnchor } from "../canvas";
@@ -15,13 +14,7 @@ type PlaceThreadButtonProps = {
 };
 
 export function PlaceThreadButton({ documentRef }: PlaceThreadButtonProps) {
-  const room = useRoom();
   const creatorId = useSelf((me) => me.id);
-  const canComment = useHasPermissionAccess(
-    room.id,
-    "comments:public",
-    "write"
-  );
   const [state, setState] = useState<"initial" | "placing" | "placed">(
     "initial"
   );
@@ -52,7 +45,7 @@ export function PlaceThreadButton({ documentRef }: PlaceThreadButtonProps) {
       <button
         aria-label="Add a comment"
         className="add-comment-button"
-        disabled={!creatorId || !canComment}
+        disabled={!creatorId}
         onClick={() => setState("placing")}
         type="button"
       >
