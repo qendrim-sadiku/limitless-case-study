@@ -62,6 +62,7 @@ function ReviewComment(props: CommentProps) {
     ? actions.optimisticText || ""
     : getCommentText(props.comment.body);
   const color = getCommentColor(props.comment.userId);
+  const needsAggressiveWrapping = hasLongToken(text);
   const isEditingThisComment =
     props.comment.id === actions.commentId && actions.isEditing;
 
@@ -93,7 +94,7 @@ function ReviewComment(props: CommentProps) {
       }
       body={
         <p
-          className={`review-comment-body ${isExpanded ? "is-expanded" : ""}`}
+          className={`review-comment-body ${isExpanded ? "is-expanded" : ""} ${needsAggressiveWrapping ? "break-long-token" : ""}`}
           ref={bodyRef}
         >
           {text}
@@ -264,6 +265,20 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
     setIsEditing(true);
   };
 
+  const handleOpenChange = (open: boolean) => {
+    setIsOpen(open);
+
+    if (!open) {
+      setIsEditing(false);
+      setIsConfirmingDelete(false);
+      setActionError(null);
+
+      if (firstComment) {
+        setEditText(getCommentText(firstComment.body));
+      }
+    }
+  };
+
   const commentControls = canEdit ? (
     isEditing ? (
       <form className="inline-comment-editor" onSubmit={handleEdit}>
@@ -273,6 +288,7 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
         </label>
         <textarea
           autoFocus
+          className={hasLongToken(editText) ? "break-long-token" : undefined}
           disabled={isSaving}
           id={`edit-${firstComment.id}`}
           onChange={(event) => setEditText(event.target.value)}
@@ -401,7 +417,7 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
         className={`review-thread ${mobilePositionClass}`}
         defaultOpen={defaultOpen}
         components={{ Comment: ReviewComment }}
-        onOpenChange={setIsOpen}
+        onOpenChange={handleOpenChange}
         open={isOpen}
         showActions={false}
         showComposer={false}
@@ -463,6 +479,10 @@ function useMediaQuery(query: string) {
   }, [query]);
 
   return matches;
+}
+
+function hasLongToken(text: string) {
+  return text.split(/\s+/).some((token) => token.length > 18);
 }
 
 function getCommentText(body: CommentBody | undefined) {

@@ -330,6 +330,10 @@ body {
   -webkit-line-clamp: 3;
 }
 
+.break-long-token {
+  word-break: break-all;
+}
+
 .show-more-button {
   margin-top: 9px;
   padding: 5px 8px 5px 6px;
