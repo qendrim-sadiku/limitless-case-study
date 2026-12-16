@@ -16,7 +16,7 @@ The optional product-thinking exercise is complete in [RESPONSE.md](RESPONSE.md)
   rightmost 30% of the image.
 - Pan with pointer drag and zoom from 50% to 250%, with a one-click reset.
 - Synchronize new comments and edits between connected clients with Liveblocks.
-- Edit an existing comment through an ownership-checked server endpoint.
+- Edit or delete an existing comment through an ownership-checked server endpoint.
 - Cancel placement with Escape, right-click, or a click outside the artwork.
 - Prevent empty comments and show useful loading, connection, image, operation,
   and configuration error states.
@@ -83,8 +83,8 @@ The optional product-thinking exercise is complete in [RESPONSE.md](RESPONSE.md)
 2. Click a point inside the artwork.
 3. Enter feedback and select **Post comment**.
 4. Drag the artwork to pan. Use the bottom controls to zoom or reset the view.
-5. Select a pin to open its thread. Select **Edit comment** to update feedback
-   created by the demo user.
+5. Select a pin to open its compact thread. Use **Edit** or **Delete** for
+   feedback created by the demo user.
 
 Add `?reviewId=your-review-name` to the URL to create or reopen an isolated
 review room. Without it, the app uses the `default` review room.
@@ -115,7 +115,7 @@ for each test, and covers:
 - zoom limits, pan, and viewport reset;
 - empty-comment validation and left/right thread placement;
 - anchor geometry after zooming and panning;
-- comment editing and server persistence; and
+- comment editing, deletion, and server persistence; and
 - realtime synchronization between two browser pages.
 
 The end-to-end suite requires `.env.local` and network access to Liveblocks.
