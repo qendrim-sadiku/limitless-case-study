@@ -9,7 +9,7 @@ import { ErrorBoundary } from "react-error-boundary";
 import { CommentsCanvas } from "../components/CommentsCanvas";
 
 export default function Page() {
-  const roomId = useExampleRoomId("liveblocks:examples:nextjs-comments-canvas");
+  const roomId = useReviewRoomId();
 
   return (
     <RoomProvider id={roomId}>
@@ -38,17 +38,12 @@ export default function Page() {
   );
 }
 
-/**
- * This function is used when deploying an example on liveblocks.io.
- * You can ignore it completely if you run the example locally.
- */
-function useExampleRoomId(roomId: string) {
+function useReviewRoomId() {
   const params = useSearchParams();
-  const exampleId = params?.get("exampleId");
+  const reviewId = params?.get("reviewId");
 
-  const exampleRoomId = useMemo(() => {
-    return exampleId ? `${roomId}-${exampleId}` : roomId;
-  }, [roomId, exampleId]);
-
-  return exampleRoomId;
+  return useMemo(
+    () => `limitless:case-study:${reviewId || "default"}`,
+    [reviewId]
+  );
 }
