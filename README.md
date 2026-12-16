@@ -135,7 +135,10 @@ The final implementation keeps compact controls and the edit form inside the
 person's comment card. Mutations go through `/api/comments`, which validates the
 room and comment owner, keeps the secret key server-side, and briefly retries
 newly created threads while Liveblocks becomes consistent. Tests verify the
-persisted edit and realtime deletion in both clients.
+persisted edit and realtime deletion in both clients. Saved text is rendered
+optimistically in the open card, then reconciled with Liveblocks; a failed PATCH
+restores the editor and reports the error. Playwright deliberately delays the
+PATCH response to verify that the user sees the new text immediately.
 
 ## Architecture and decisions
 
