@@ -85,11 +85,12 @@ test("loads a responsive collaborative workspace", async ({ page }) => {
   expect(composer).not.toBeNull();
   expect(composer!.x).toBeGreaterThanOrEqual(8);
   expect(composer!.x + composer!.width).toBeLessThanOrEqual(382);
-  await page
-    .getByRole("textbox", { name: "New comment" })
-    .fill("Mobile review");
+  const longComment = "Mobile review feedback ".repeat(12).trim();
+  await page.getByRole("textbox", { name: "New comment" }).fill(longComment);
   await page.getByRole("button", { name: "Post comment" }).click();
-  await expect(page.getByText("Mobile review", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show more" })).toBeVisible();
+  await page.getByRole("button", { name: "Show more" }).click();
+  await expect(page.getByRole("button", { name: "Show less" })).toBeVisible();
   const thread = await page.locator(".review-thread").boundingBox();
   expect(thread).not.toBeNull();
   expect(thread!.x).toBeGreaterThanOrEqual(8);
@@ -259,13 +260,16 @@ test("edits and deletes a comment across clients", async ({
     secondPage.getByText("Updated wording", { exact: true })
   ).toBeVisible();
 
-  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(
+    page.getByRole("alertdialog", { name: "Confirm comment deletion" })
+  ).toContainText("Delete this comment?");
   const deleteResponse = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/comments") &&
       response.request().method() === "DELETE"
   );
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
   await expect((await deleteResponse).status()).toBe(200);
   await expect(page.getByTestId("comment-anchor")).toHaveCount(0);
   await expect(secondPage.getByTestId("comment-anchor")).toHaveCount(0, {
