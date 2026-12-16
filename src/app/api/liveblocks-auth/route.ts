@@ -7,14 +7,14 @@ import { NextRequest, NextResponse } from "next/server";
  * https://liveblocks.io/docs/api-reference/authentication
  */
 
-const liveblocks = new Liveblocks({
-  secret: process.env.LIVEBLOCKS_SECRET_KEY!,
-});
-
 export async function POST(request: NextRequest) {
-  if (!process.env.LIVEBLOCKS_SECRET_KEY) {
+  const secret = process.env.LIVEBLOCKS_SECRET_KEY;
+
+  if (!secret) {
     return new NextResponse("Missing LIVEBLOCKS_SECRET_KEY", { status: 403 });
   }
+
+  const liveblocks = new Liveblocks({ secret });
 
   // Get the current user's unique id from your database
   const userIndex = Math.floor(Math.random() * NAMES.length);
