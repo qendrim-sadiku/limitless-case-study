@@ -17,6 +17,8 @@ The optional product-thinking exercise is complete in [RESPONSE.md](RESPONSE.md)
 - Pan with pointer drag and zoom from 50% to 250%, with a one-click reset.
 - Synchronize new comments and edits between connected clients with Liveblocks.
 - Edit or delete an existing comment through an ownership-checked server endpoint.
+- Match each author, pin, avatar, and open card with a stable identifying color.
+- Detect clipped comment text from its rendered size and offer Show more/less.
 - Cancel placement with Escape, right-click, or a click outside the artwork.
 - Prevent empty comments and show useful loading, connection, image, operation,
   and configuration error states.
@@ -29,6 +31,7 @@ The optional product-thinking exercise is complete in [RESPONSE.md](RESPONSE.md)
 - Next.js 16 App Router and React 19
 - TypeScript
 - Liveblocks realtime comments and presence infrastructure
+- Lucide icons
 - Vitest for unit tests
 - Playwright for Chromium end-to-end tests
 - Prettier for formatting checks
