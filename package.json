@@ -1,6 +1,6 @@
 {
-  "name": "@liveblocks-examples/nextjs-comments-canvas",
-  "description": "This example shows how to build a 2D canvas with draggable comments using Liveblocks and Next.js.",
+  "name": "limitless-image-commenting-case-study",
+  "description": "A realtime image review canvas with anchored comments, pan, zoom, and editing.",
   "license": "Apache-2.0",
   "private": true,
   "scripts": {
