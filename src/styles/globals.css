@@ -240,6 +240,11 @@ body {
   -webkit-line-clamp: 3;
 }
 
+.optimistic-comment-body {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
 .show-more-button {
   margin-top: 5px;
   padding: 0;

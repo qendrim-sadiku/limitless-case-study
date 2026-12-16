@@ -26,17 +26,27 @@ type AnchoredThreadProps = {
 const ReviewCommentActionsContext = createContext<{
   commentId?: string;
   content: ReactNode;
-}>({ content: null });
+  optimisticText: string | null;
+}>({ content: null, optimisticText: null });
 
 function ReviewComment(props: CommentProps) {
   const actions = useContext(ReviewCommentActionsContext);
   const [isExpanded, setIsExpanded] = useState(false);
-  const text = getCommentText(props.comment.body);
+  const isOptimisticComment =
+    props.comment.id === actions.commentId && actions.optimisticText !== null;
+  const text = isOptimisticComment
+    ? actions.optimisticText || ""
+    : getCommentText(props.comment.body);
   const isLong = text.length > 160;
 
   return (
     <Comment
       {...props}
+      body={
+        isOptimisticComment ? (
+          <p className="optimistic-comment-body">{text}</p>
+        ) : undefined
+      }
       className={`${props.className || ""} review-comment ${isExpanded ? "is-expanded" : ""}`}
       additionalContent={
         <>
@@ -72,6 +82,7 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [optimisticText, setOptimisticText] = useState<string | null>(null);
   const firstComment = thread.comments[0];
   const [editText, setEditText] = useState(() =>
     firstComment ? getCommentText(firstComment.body) : ""
@@ -84,10 +95,22 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
   const canEdit = firstComment?.userId === currentUserId;
 
   useEffect(() => {
-    if (firstComment && !isEditing) {
-      setEditText(getCommentText(firstComment.body));
+    if (!firstComment) {
+      return;
     }
-  }, [firstComment, isEditing]);
+
+    const persistedText = getCommentText(firstComment.body);
+
+    if (optimisticText !== null && persistedText === optimisticText) {
+      setOptimisticText(null);
+      setEditText(persistedText);
+      return;
+    }
+
+    if (!isEditing && optimisticText === null) {
+      setEditText(persistedText);
+    }
+  }, [firstComment, isEditing, optimisticText]);
 
   const saveEdit = async () => {
     const text = editText.trim();
@@ -95,8 +118,10 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
       return;
     }
 
-    setIsSaving(true);
     setActionError(null);
+    setOptimisticText(text);
+    setIsEditing(false);
+    setIsSaving(true);
 
     try {
       const response = await fetch("/api/comments", {
@@ -113,9 +138,9 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
       if (!response.ok) {
         throw new Error("The comment could not be updated.");
       }
-
-      setIsEditing(false);
     } catch (error) {
+      setOptimisticText(null);
+      setIsEditing(true);
       setActionError(
         error instanceof Error
           ? error.message
@@ -281,7 +306,11 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
 
   return (
     <ReviewCommentActionsContext.Provider
-      value={{ commentId: firstComment?.id, content: commentControls }}
+      value={{
+        commentId: firstComment?.id,
+        content: commentControls,
+        optimisticText,
+      }}
     >
       <FloatingThread
         align="start"
