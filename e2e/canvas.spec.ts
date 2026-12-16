@@ -85,16 +85,38 @@ test("loads a responsive collaborative workspace", async ({ page }) => {
   expect(composer).not.toBeNull();
   expect(composer!.x).toBeGreaterThanOrEqual(8);
   expect(composer!.x + composer!.width).toBeLessThanOrEqual(382);
-  const longComment = "Mobile review feedback ".repeat(12).trim();
+  const longComment = "Mobile review feedback ".repeat(6).trim();
   await page.getByRole("textbox", { name: "New comment" }).fill(longComment);
   await page.getByRole("button", { name: "Post comment" }).click();
   await expect(page.getByRole("button", { name: "Show more" })).toBeVisible();
   await page.getByRole("button", { name: "Show more" }).click();
   await expect(page.getByRole("button", { name: "Show less" })).toBeVisible();
   const thread = await page.locator(".review-thread").boundingBox();
+  const anchor = await page.getByTestId("comment-anchor").boundingBox();
   expect(thread).not.toBeNull();
+  expect(anchor).not.toBeNull();
   expect(thread!.x).toBeGreaterThanOrEqual(8);
   expect(thread!.x + thread!.width).toBeLessThanOrEqual(382);
+  expect(thread!.y).toBeGreaterThanOrEqual(anchor!.y + anchor!.height + 8);
+
+  const commentAccent = await page
+    .locator(".review-comment")
+    .evaluate((node) =>
+      getComputedStyle(node).getPropertyValue("--comment-accent").trim()
+    );
+  const pinAccent = await page
+    .getByTestId("comment-anchor")
+    .evaluate((node) =>
+      getComputedStyle(node).getPropertyValue("--comment-accent").trim()
+    );
+  expect(commentAccent).not.toBe("");
+  expect(commentAccent).toBe(pinAccent);
+  await expect(page.getByText("Charlie Layne", { exact: true })).toBeVisible();
+  expect(
+    await page
+      .locator(".lb-comment-content")
+      .evaluate((node) => getComputedStyle(node).paddingInlineStart.trim())
+  ).toBe("0px");
 });
 
 test("cancels placement with Escape or an outside click", async ({ page }) => {
