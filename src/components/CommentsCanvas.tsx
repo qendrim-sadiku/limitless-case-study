@@ -10,6 +10,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { useCallback } from "react";
+import Image from "next/image";
 import { PlaceThreadButton } from "./PlaceThreadButton";
 import { DraggableThread } from "./DraggableThread";
 import { useMaxZIndex } from "../hooks";
@@ -54,22 +55,37 @@ export function CommentsCanvas() {
   );
 
   return (
-    <div
-      style={{
-        position: "relative",
-        width: "100vw",
-        height: "100vh",
-        overflow: "hidden",
-      }}
-    >
-      <div style={{ isolation: "isolate" }}>
-        <DndContext onDragEnd={handleDragEnd} sensors={sensors}>
-          {threads.map((thread) => (
-            <DraggableThread key={thread.id} thread={thread} />
-          ))}
-        </DndContext>
+    <div className="canvas-shell">
+      <header className="canvas-header">
+        <div>
+          <p className="canvas-eyebrow">Creative review</p>
+          <h1>Campaign direction</h1>
+        </div>
+        <p className="canvas-hint">Place feedback directly on the artwork</p>
+      </header>
+
+      <div className="canvas-viewport" aria-label="Collaborative image canvas">
+        <div className="canvas-document">
+          <Image
+            alt="Campaign artwork reading Move with intent"
+            className="canvas-image"
+            draggable={false}
+            height={800}
+            priority
+            src="/campaign-review.svg"
+            width={1200}
+          />
+        </div>
+
+        <div className="comments-layer">
+          <DndContext onDragEnd={handleDragEnd} sensors={sensors}>
+            {threads.map((thread) => (
+              <DraggableThread key={thread.id} thread={thread} />
+            ))}
+          </DndContext>
+        </div>
+        <PlaceThreadButton />
       </div>
-      <PlaceThreadButton />
     </div>
   );
 }
