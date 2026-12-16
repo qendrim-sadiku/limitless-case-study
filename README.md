@@ -231,18 +231,28 @@ RESPONSE.md                        Part A product-thinking response
 
 ## AI usage
 
-I used **OpenAI Codex** to analyze the starter, plan the implementation, write and
-review code, and build the Vitest and Playwright coverage. I validated the result
-by running the application, testing realtime behavior across two pages, and
-running the full automated check suite.
+I used **OpenAI Codex** to analyze the starter, plan and review the implementation,
+write React/TypeScript and CSS, and create the Vitest and Playwright coverage. I
+kept the decisions explainable and verified every change with type checking,
+formatting, unit tests, and browser tests.
 
-One thing the AI got wrong was assuming the starter's prebuilt floating composer
-and client-side edit action would be reliable with the demo access-token flow.
-Playwright exposed a disabled-composer race and an edit that appeared locally but
-did not persist. I changed the implementation to use a controlled accessible
-composer, exact-room authorization, and an ownership-checked server edit with a
-bounded consistency retry. The browser tests now verify the persisted result in
-a second page, not just optimistic UI state.
+Playwright caught several problems that a visual happy-path check missed: the
+starter composer could remain disabled during connection startup; an edit could
+look successful without being persisted; Edit/Delete pointer events could close
+the popover before completing; a canvas transition could interfere with panning;
+and narrow cards could clip long comments without offering Show more. The final
+tests delay the PATCH request to verify immediate edit feedback, open a second
+browser page to verify persistence and deletion, and check mobile bounds, anchor
+geometry, author-color matching, and expanded text.
+
+Manual review caught the smaller design details: mobile cards touching the screen
+edge, the pin overlapping its card, truncated author and “edited” labels, unused
+avatar indentation, cramped editing, and inconsistent confirmation buttons. I
+changed the responsive positioning, measured rendered overflow instead of using a
+character-count guess, let content use the full card width, and unified all action
+states. One important AI mistake was initially optimizing for compactness too
+aggressively; the screenshots showed that the result was technically responsive
+but not comfortable to use, so I increased spacing and simplified the edit state.
 
 ## Attribution
 
