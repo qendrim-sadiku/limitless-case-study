@@ -14,9 +14,21 @@ export default function Page() {
   return (
     <RoomProvider id={roomId}>
       <ErrorBoundary
-        fallback={
-          <div className="error">There was an error while getting threads.</div>
-        }
+        fallbackRender={({ resetErrorBoundary }) => (
+          <div className="error" role="alert">
+            <div className="error-card">
+              <p className="error-label">Connection error</p>
+              <h1>We couldn&apos;t open this review.</h1>
+              <p>
+                Check the Liveblocks configuration and your network connection,
+                then try again.
+              </p>
+              <button onClick={resetErrorBoundary} type="button">
+                Try again
+              </button>
+            </div>
+          </div>
+        )}
       >
         <ClientSideSuspense fallback={<Loading />}>
           <CommentsCanvas />

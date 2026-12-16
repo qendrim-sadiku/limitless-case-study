@@ -1,7 +1,12 @@
-import { useThreads } from "@liveblocks/react/suspense";
+import {
+  useErrorListener,
+  useStatus,
+  useThreads,
+} from "@liveblocks/react/suspense";
 import {
   PointerEvent as ReactPointerEvent,
   useCallback,
+  useEffect,
   useRef,
   useState,
 } from "react";
@@ -26,11 +31,31 @@ type PanSession = Pan & {
 
 export function CommentsCanvas() {
   const { threads } = useThreads();
+  const connectionStatus = useStatus();
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<Pan>({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
+  const [imageError, setImageError] = useState(false);
+  const [operationError, setOperationError] = useState<string | null>(null);
   const panSession = useRef<PanSession | null>(null);
   const documentRef = useRef<HTMLDivElement>(null);
+
+  useErrorListener(
+    useCallback((error) => {
+      setOperationError(
+        error.message || "Your latest comment could not be saved."
+      );
+    }, [])
+  );
+
+  useEffect(() => {
+    if (!operationError) {
+      return;
+    }
+
+    const timeout = window.setTimeout(() => setOperationError(null), 6000);
+    return () => window.clearTimeout(timeout);
+  }, [operationError]);
 
   const updateZoom = useCallback((nextZoom: number) => {
     setZoom(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextZoom)));
@@ -96,7 +121,10 @@ export function CommentsCanvas() {
           <p className="canvas-eyebrow">Creative review</p>
           <h1>Campaign direction</h1>
         </div>
-        <p className="canvas-hint">Place feedback directly on the artwork</p>
+        <div className="canvas-header-actions">
+          <p className="canvas-hint">Place feedback directly on the artwork</p>
+          <ConnectionStatus status={connectionStatus} />
+        </div>
       </header>
 
       <div className="canvas-viewport" aria-label="Collaborative image canvas">
@@ -117,10 +145,19 @@ export function CommentsCanvas() {
             className="canvas-image"
             draggable={false}
             height={800}
+            onError={() => setImageError(true)}
+            onLoad={() => setImageError(false)}
             priority
             src="/campaign-review.svg"
             width={1200}
           />
+
+          {imageError ? (
+            <div className="image-error" role="alert">
+              <strong>Artwork unavailable</strong>
+              <span>Refresh the page to try loading the image again.</span>
+            </div>
+          ) : null}
 
           <div className="comments-layer">
             {threads.map((thread) => (
@@ -157,7 +194,47 @@ export function CommentsCanvas() {
         </div>
 
         <PlaceThreadButton documentRef={documentRef} />
+
+        {operationError ? (
+          <div className="operation-error" role="alert">
+            <span>{operationError}</span>
+            <button
+              aria-label="Dismiss error"
+              onClick={() => setOperationError(null)}
+              type="button"
+            >
+              ×
+            </button>
+          </div>
+        ) : null}
       </div>
+    </div>
+  );
+}
+
+function ConnectionStatus({
+  status,
+}: {
+  status:
+    | "initial"
+    | "connecting"
+    | "connected"
+    | "reconnecting"
+    | "disconnected";
+}) {
+  const label =
+    status === "connected"
+      ? "Live"
+      : status === "reconnecting"
+        ? "Reconnecting"
+        : status === "disconnected"
+          ? "Offline"
+          : "Connecting";
+
+  return (
+    <div className="connection-status" data-status={status} role="status">
+      <span aria-hidden />
+      {label}
     </div>
   );
 }
