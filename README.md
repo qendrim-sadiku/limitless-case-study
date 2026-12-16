@@ -1,120 +1,228 @@
-# Full Stack Developer Case Study
+# Image Commenting Case Study
 
-Thank you for taking part in our hiring process. This case study is the second stage. It has one required coding task (Part B) and one optional written task (Part A).
+A realtime image-review workspace built with Next.js, React, Liveblocks, and
+TypeScript. Reviewers can place feedback at an exact point on an image, pan and
+zoom the canvas, see changes from other tabs in realtime, and edit their own
+comments.
 
-**Deadline:** please submit within **72 hours** of receiving this link.
+The optional product-thinking exercise is complete in [RESPONSE.md](RESPONSE.md).
 
-# Rules
+## Features
 
-1. **AI tools are allowed.** You may use any AI coding tools you like (Copilot, Cursor, Claude, ChatGPT and similar). The team you would join uses AI every day. What matters is that the result is good and that you understand it.
-2. **You will explain it live.** If you move to the next stage, you will walk the team through your code and explain your decisions, line by line if asked. Only submit code you can fully explain, whoever or whatever wrote it.
-3. **Add an AI usage note.** In your README, add a short section called "AI usage" covering: which tools you used, what you used them for, and at least one thing the AI got wrong or that you changed, and why.
-4. **Commit in small steps.** Make regular commits with clear messages as you work. Your commit history helps us see your process.
-5. **Partial is fine.** Focus on doing the core features well. A clean, working subset beats a rushed, complete one.
+- Add a comment by choosing a point directly on the artwork.
+- Store anchors as normalized image coordinates so they remain correct across
+  viewport sizes, zoom levels, and pan positions.
+- Open threads to the right by default and inward to the left for anchors in the
+  rightmost 30% of the image.
+- Pan with pointer drag and zoom from 50% to 250%, with a one-click reset.
+- Synchronize new comments and edits between connected clients with Liveblocks.
+- Edit an existing comment through an ownership-checked server endpoint.
+- Cancel placement with Escape, right-click, or a click outside the artwork.
+- Prevent empty comments and show useful loading, connection, image, operation,
+  and configuration error states.
+- Adapt the workspace and controls to desktop and mobile-sized viewports.
+- Verify the coordinate logic with Vitest and complete browser workflows with
+  Playwright.
 
-# Part B: Image Commenting App (Required)
+## Tech stack
 
-Build a React app that lets users add comments to an image on a canvas, similar to commenting in design tools like Figma. Use [Liveblocks](https://liveblocks.io/docs) as the real time collaboration layer.
+- Next.js 16 App Router and React 19
+- TypeScript
+- Liveblocks realtime comments and presence infrastructure
+- Vitest for unit tests
+- Playwright for Chromium end-to-end tests
+- Prettier for formatting checks
 
-## Starter code
+## Run locally
 
-Start from the official Liveblocks canvas comments example:
-[Liveblocks Canvas Comments Example](https://github.com/liveblocks/liveblocks/tree/main/examples/nextjs-comments-canvas)
+### Requirements
 
-Clone it, run `npm install` and `npm run dev`, and build from there.
+- Node.js 20.9 or newer
+- npm
+- A free [Liveblocks](https://liveblocks.io/) project and secret key
 
-**Liveblocks key:** the example needs a Liveblocks API key. Create a free account at [liveblocks.io](https://liveblocks.io), copy your secret key from the dashboard, and follow the example's README to add it to `.env.local`. Do **not** commit your key.
+### Setup
 
-## Core features
+1. Install dependencies:
 
-**1. Image comments**
+   ```bash
+   npm install
+   ```
 
-* Click anywhere on the image to add a comment anchored to that exact spot.
-* Comment threads flip between left and right alignment based on position. If a comment is too close to the right edge of the image, it should open inwards.
-* Comment positions must stay correct at every zoom level, so each comment stays on its original anchor point.
+2. Copy the environment template:
 
-**2. Canvas interactions**
+   ```bash
+   cp .env.example .env.local
+   ```
 
-* Drag the image to pan.
-* Zoom in and out controls.
-* Comments keep their position relative to the image while panning and zooming.
+   On PowerShell:
 
-## Optional features
+   ```powershell
+   Copy-Item .env.example .env.local
+   ```
 
-* Responsive design for different screen sizes.
-* Editing existing comments.
+3. Add the project secret from the Liveblocks API Keys page:
 
-## Design reference
+   ```dotenv
+   LIVEBLOCKS_SECRET_KEY=sk_your_key_here
+   ```
 
-Use these as a guide. Working functionality matters more than matching the design exactly.
+   `.env.local` is ignored by Git. Never commit this key.
 
-![Comment input on image](assets/example-1.png)
+4. Start the development server:
 
-![Comment pin on image](assets/example-2.png)
+   ```bash
+   npm run dev
+   ```
 
-![Comment thread expanded](assets/example-3.png)
+5. Open [http://localhost:3000](http://localhost:3000).
 
-You may improve the design or add libraries if they help usability. Any icon library is fine.
+## How to use it
 
-## How we evaluate
+1. Select **Comment**.
+2. Click a point inside the artwork.
+3. Enter feedback and select **Post comment**.
+4. Drag the artwork to pan. Use the bottom controls to zoom or reset the view.
+5. Select a pin to open its thread. Select **Edit comment** to update feedback
+   created by the demo user.
 
-Since AI tools are allowed, we care most about the quality of your decisions: how the code is structured, how you solved the hard parts (comments staying anchored through zoom and pan, the left and right flip), how you handle errors, and how well you can explain all of it.
+Add `?reviewId=your-review-name` to the URL to create or reopen an isolated
+review room. Without it, the app uses the `default` review room.
 
-* **Functionality:** does the app work as expected?
-* **Code quality:** is the code organised, clean, maintainable and testable?
-* **State management:** is state handled efficiently across components?
-* **Error handling:** how does the app behave when things go wrong (for example a failed connection, an empty comment, or an image that does not load)?
-* **UI and UX:** is the experience thoughtful and easy to use?
+## Tests and quality checks
 
-**Time expectation:** about 4 hours.
+Install Playwright's pinned Chromium build once:
 
-# Part A: Product Thinking (Optional)
+```bash
+npx playwright install chromium
+```
 
-This part is optional. Complete it if you have time. It is a good chance to show how you think about building the right thing, not just building things right.
+Run the automated checks:
 
-Write your answer in `RESPONSE.md`. No code is needed. Expect about 60 to 90 minutes.
+```bash
+npm test              # Vitest unit tests
+npm run test:e2e      # Playwright browser tests
+npm run typecheck     # TypeScript
+npm run format:check  # Prettier verification
+npm run build         # Production build
+```
 
-## The request
+The Playwright suite starts the app on port `3100`, uses a unique Liveblocks room
+for each test, and covers:
 
-A customer of a content review platform has asked for this feature:
+- responsive rendering and connection readiness;
+- placement cancellation and outside-image rejection;
+- zoom limits, pan, and viewport reset;
+- empty-comment validation and left/right thread placement;
+- anchor geometry after zooming and panning;
+- comment editing and server persistence; and
+- realtime synchronization between two browser pages.
 
-> "Users should be prevented from submitting for review until all AI suggestions have been actively reviewed and given a response."
+The end-to-end suite requires `.env.local` and network access to Liveblocks.
+Failure traces, screenshots, and videos are retained under ignored test-output
+directories.
 
-## Product context
+## Architecture and decisions
 
-The platform helps teams prepare content before it goes to a human reviewer for approval. A typical flow:
+### Coordinate model
 
-1. A user creates or edits a piece of content.
-2. The platform's AI generates suggestions about issues in that content.
-3. The user can look through those suggestions.
-4. The user submits the content for human review.
+Comment metadata stores `x` and `y` in the range `0..1`, relative to the
+transformed image rectangle:
 
-Today, users can submit for review without explicitly responding to the AI suggestions.
+```text
+normalizedX = (pointerX - imageLeft) / imageWidth
+normalizedY = (pointerY - imageTop) / imageHeight
+```
 
-You have also heard from three stakeholders:
+Rendering reverses that calculation with percentage positioning. Because the
+image and comment layer share one transformed parent, pan and zoom move them
+together. Pins receive the inverse zoom scale so the controls stay readable
+instead of growing with the artwork.
 
-* One says users skip obvious AI suggestions, which creates unnecessary review rounds.
-* Another wants a clearer audit trail showing that suggestions were considered.
-* A third worries that a blanket rule will add friction and slow people down.
+The coordinate conversion and the 70% horizontal flip threshold live in
+`src/canvas.ts`, separate from React, so the difficult geometry is covered by
+fast unit tests.
 
-## Your task
+### Realtime rooms and authentication
 
-Answer three things in `RESPONSE.md`:
+Rooms use `limitless:case-study:<reviewId>`. The auth handler validates the
+requested prefix and grants access only to that exact room. The case study uses
+one stable demo identity so reconnects and duplicate development requests do not
+change the current user.
 
-1. **Questions you would ask.** What would you ask the customer or internal stakeholders to understand the problem and avoid building the wrong thing?
-2. **How you would learn more without them.** The customer is unavailable for a week. What data, product behaviour, people or other sources would you look at to reduce uncertainty?
-3. **A developer ready ticket.** Write the ticket you would hand to engineering. It should be specific enough to estimate and start work, and should clearly list open questions, assumptions and dependencies.
+In a production product, the stable demo identity would be replaced with the
+application's authenticated account and authorization rules. The edit endpoint
+would also use that session rather than the known demo user.
 
-You do not need to design the UI in detail. Make reasonable assumptions and label them clearly. We care more about your thinking than finding one correct answer.
+### Comment creation and editing
 
-# How to submit
+The new-comment form is controlled locally for immediate validation, then calls
+Liveblocks' `useCreateThread` hook. Liveblocks remains the source of truth for
+thread data and realtime updates.
 
-1. Click **Use this template** at the top of this repository to create your own copy (or clone it).
-2. Build Part B in your repository, and add setup instructions to your README so we can run it in a few minutes.
-3. If you do Part A, write it in `RESPONSE.md`.
-4. Push your work to your own GitHub repository. If it is private, give access to this GitHub account.
-5. Email the link to **info@limitlessoutsourcing.com** with the subject "Case Study: Your Full Name".
+Edits go through `/api/comments`, which keeps the secret key on the server,
+validates the room and identifiers, and verifies that the demo user created the
+comment. A short bounded retry handles the brief interval in which an
+optimistically created thread has not yet reached the Liveblocks REST API.
 
-Good luck. We look forward to seeing your work.
+### State boundaries
 
-Limitless Outsourcing Team
+- Pan, zoom, placement, and open/edit UI state are local React state because they
+  are personal viewport concerns.
+- Thread content and anchor metadata are Liveblocks state because collaborators
+  must share them.
+- Pure geometry is framework-independent and unit tested.
+
+## Error handling
+
+- A missing Liveblocks secret returns a controlled auth error instead of failing
+  during the production build.
+- The page error boundary offers a retry for connection/configuration failures.
+- Connection status distinguishes connecting, live, reconnecting, and offline.
+- Image and comment-operation failures use accessible `role="alert"` messages.
+- Empty comments cannot be submitted; failed edits remain open with an inline
+  message so the user's text is not lost.
+
+## Project structure
+
+```text
+e2e/canvas.spec.ts                 Playwright workflow coverage
+public/campaign-review.svg         Local review artwork
+src/app/api/comments/route.ts      Validated server-side edits
+src/app/api/liveblocks-auth/       Exact-room Liveblocks authorization
+src/components/                    Canvas, placement, thread, and loading UI
+src/canvas.ts                      Pure anchor and alignment rules
+src/canvas.test.ts                 Vitest unit coverage
+RESPONSE.md                        Part A product-thinking response
+```
+
+## Tradeoffs
+
+- Authentication is intentionally a stable demo user, not a complete login
+  system. The room and ownership checks still demonstrate where authorization
+  belongs.
+- The task focuses on one image and first-level anchored feedback. Replies,
+  attachments, moderation, and room administration are outside this case study.
+- Playwright creates isolated remote test rooms rather than deleting shared data,
+  avoiding destructive cleanup during concurrent test runs.
+
+## AI usage
+
+I used **OpenAI Codex** to analyze the starter, plan the implementation, write and
+review code, and build the Vitest and Playwright coverage. I validated the result
+by running the application, testing realtime behavior across two pages, and
+running the full automated check suite.
+
+One thing the AI got wrong was assuming the starter's prebuilt floating composer
+and client-side edit action would be reliable with the demo access-token flow.
+Playwright exposed a disabled-composer race and an edit that appeared locally but
+did not persist. I changed the implementation to use a controlled accessible
+composer, exact-room authorization, and an ownership-checked server edit with a
+bounded consistency retry. The browser tests now verify the persisted result in
+a second page, not just optimistic UI state.
+
+## Attribution
+
+This project started from the official
+[Liveblocks Next.js canvas comments example](https://github.com/liveblocks/liveblocks/tree/main/examples/nextjs-comments-canvas)
+and was adapted for the case-study requirements.
