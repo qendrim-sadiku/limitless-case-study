@@ -1,5 +1,6 @@
 import { useCreateThread, useSelf } from "@liveblocks/react/suspense";
 import { CommentPin } from "@liveblocks/react-ui";
+import { MessageSquarePlus, MousePointer2, Send, X } from "lucide-react";
 import {
   CSSProperties,
   FormEvent,
@@ -56,7 +57,7 @@ export function PlaceThreadButton({ documentRef }: PlaceThreadButtonProps) {
         onClick={() => setState("placing")}
         type="button"
       >
-        <span aria-hidden>+</span>
+        <MessageSquarePlus aria-hidden size={17} />
         Comment
       </button>
 
@@ -95,6 +96,7 @@ export function PlaceThreadButton({ documentRef }: PlaceThreadButtonProps) {
 
       {state === "placing" ? (
         <div className="placement-instruction" role="status">
+          <MousePointer2 aria-hidden size={14} />
           Click the artwork to place your comment · Esc to cancel
         </div>
       ) : null}
@@ -182,9 +184,11 @@ function ThreadComposer({
         />
         <div className="new-comment-actions">
           <button onClick={onSubmit} type="button">
+            <X aria-hidden size={13} />
             Cancel
           </button>
           <button disabled={!comment.trim()} type="submit">
+            <Send aria-hidden size={13} />
             Post comment
           </button>
         </div>

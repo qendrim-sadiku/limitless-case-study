@@ -7,12 +7,24 @@ import {
   FloatingThread,
 } from "@liveblocks/react-ui";
 import {
+  AlertTriangle,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Pencil,
+  Trash2,
+  X,
+} from "lucide-react";
+import {
+  CSSProperties,
   createContext,
   FormEvent,
   ReactNode,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { getThreadSide } from "../canvas";
@@ -23,35 +35,76 @@ type AnchoredThreadProps = {
   zoom: number;
 };
 
+const COMMENT_COLORS = [
+  { accent: "#5b5cf0", tint: "#f2f2ff" },
+  { accent: "#d84f7e", tint: "#fff1f6" },
+  { accent: "#0f9f83", tint: "#edfbf7" },
+  { accent: "#d97706", tint: "#fff7e8" },
+  { accent: "#1683c7", tint: "#eef8ff" },
+  { accent: "#8b5ac7", tint: "#f7f1ff" },
+] as const;
+
 const ReviewCommentActionsContext = createContext<{
   commentId?: string;
   content: ReactNode;
+  isEditing: boolean;
   optimisticText: string | null;
-}>({ content: null, optimisticText: null });
+}>({ content: null, isEditing: false, optimisticText: null });
 
 function ReviewComment(props: CommentProps) {
   const actions = useContext(ReviewCommentActionsContext);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [hasOverflow, setHasOverflow] = useState(false);
+  const bodyRef = useRef<HTMLParagraphElement>(null);
   const isOptimisticComment =
     props.comment.id === actions.commentId && actions.optimisticText !== null;
   const text = isOptimisticComment
     ? actions.optimisticText || ""
     : getCommentText(props.comment.body);
-  const isLong = text.length > 160;
+  const color = getCommentColor(props.comment.userId);
+  const isEditingThisComment =
+    props.comment.id === actions.commentId && actions.isEditing;
+
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    if (!body || isExpanded) {
+      return;
+    }
+
+    const measureOverflow = () => {
+      setHasOverflow(body.scrollHeight > body.clientHeight + 1);
+    };
+    measureOverflow();
+
+    const observer = new ResizeObserver(measureOverflow);
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [isExpanded, text]);
 
   return (
     <Comment
       {...props}
-      body={
-        isOptimisticComment ? (
-          <p className="optimistic-comment-body">{text}</p>
-        ) : undefined
+      style={
+        {
+          ...props.style,
+          "--comment-accent": color.accent,
+          "--comment-tint": color.tint,
+        } as CSSProperties
       }
-      className={`${props.className || ""} review-comment ${isExpanded ? "is-expanded" : ""}`}
+      body={
+        <p
+          className={`review-comment-body ${isExpanded ? "is-expanded" : ""}`}
+          ref={bodyRef}
+        >
+          {text}
+        </p>
+      }
+      className={`${props.className || ""} review-comment ${isExpanded ? "is-expanded" : ""} ${isEditingThisComment ? "is-editing" : ""}`}
       additionalContent={
         <>
-          {isLong ? (
+          {hasOverflow ? (
             <button
+              aria-expanded={isExpanded}
               className="show-more-button"
               onPointerDown={(event) => {
                 event.preventDefault();
@@ -60,6 +113,11 @@ function ReviewComment(props: CommentProps) {
               }}
               type="button"
             >
+              {isExpanded ? (
+                <ChevronUp aria-hidden size={13} />
+              ) : (
+                <ChevronDown aria-hidden size={13} />
+              )}
               {isExpanded ? "Show less" : "Show more"}
             </button>
           ) : null}
@@ -90,9 +148,15 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
   const currentUserId = useSelf((me) => me.id);
   const room = useRoom();
   const maxZIndex = useMaxZIndex();
-  const side = getThreadSide(thread.metadata.x);
+  const isMobile = useMediaQuery("(max-width: 720px)");
+  const side = isMobile
+    ? thread.metadata.x >= 0.5
+      ? "left"
+      : "right"
+    : getThreadSide(thread.metadata.x);
   const currentZIndex = isOpen ? maxZIndex + 1 : thread.metadata.zIndex || 0;
   const canEdit = firstComment?.userId === currentUserId;
+  const threadColor = getCommentColor(firstComment?.userId || thread.id);
 
   useEffect(() => {
     if (!firstComment) {
@@ -203,7 +267,10 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
   const commentControls = canEdit ? (
     isEditing ? (
       <form className="inline-comment-editor" onSubmit={handleEdit}>
-        <label htmlFor={`edit-${firstComment.id}`}>Edit comment</label>
+        <label htmlFor={`edit-${firstComment.id}`}>
+          <Pencil aria-hidden size={13} />
+          Edit comment
+        </label>
         <textarea
           autoFocus
           disabled={isSaving}
@@ -228,6 +295,7 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
             }}
             type="button"
           >
+            <X aria-hidden size={13} />
             Cancel
           </button>
           <button
@@ -239,6 +307,7 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
             }}
             type="button"
           >
+            <Check aria-hidden size={13} />
             {isSaving ? "Saving…" : "Save"}
           </button>
         </div>
@@ -249,7 +318,10 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
         className="delete-confirmation"
         role="alertdialog"
       >
-        <span>Delete this comment?</span>
+        <span>
+          <AlertTriangle aria-hidden size={14} />
+          Delete this comment?
+        </span>
         <div>
           <button
             disabled={isDeleting}
@@ -260,6 +332,7 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
             }}
             type="button"
           >
+            <X aria-hidden size={13} />
             Cancel
           </button>
           <button
@@ -272,6 +345,7 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
             }}
             type="button"
           >
+            <Trash2 aria-hidden size={13} />
             {isDeleting ? "Deleting…" : "Yes, delete"}
           </button>
         </div>
@@ -286,6 +360,7 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
           }}
           type="button"
         >
+          <Pencil aria-hidden size={13} />
           Edit
         </button>
         <button
@@ -298,6 +373,7 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
           }}
           type="button"
         >
+          <Trash2 aria-hidden size={13} />
           {isDeleting ? "Deleting…" : "Delete"}
         </button>
       </div>
@@ -309,12 +385,13 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
       value={{
         commentId: firstComment?.id,
         content: commentControls,
+        isEditing,
         optimisticText,
       }}
     >
       <FloatingThread
         align="start"
-        className="review-thread"
+        className={`review-thread ${isMobile && side === "right" && thread.metadata.x < 0.25 ? "review-thread-near-left" : ""}`}
         defaultOpen={defaultOpen}
         components={{ Comment: ReviewComment }}
         onOpenChange={setIsOpen}
@@ -325,6 +402,12 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
         showResolveAction={false}
         side={side}
         sideOffset={10}
+        style={
+          {
+            "--comment-accent": threadColor.accent,
+            "--comment-tint": threadColor.tint,
+          } as CSSProperties
+        }
         thread={thread}
       >
         <div
@@ -333,19 +416,46 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
           data-anchor-y={thread.metadata.y}
           data-side={side}
           data-testid="comment-anchor"
+          data-open={isOpen || undefined}
           onPointerDown={(event) => event.stopPropagation()}
-          style={{
-            left: `${thread.metadata.x * 100}%`,
-            top: `${thread.metadata.y * 100}%`,
-            transform: `translate(-50%, -50%) scale(${1 / zoom})`,
-            zIndex: currentZIndex,
-          }}
+          style={
+            {
+              "--comment-accent": threadColor.accent,
+              left: `${thread.metadata.x * 100}%`,
+              top: `${thread.metadata.y * 100}%`,
+              transform: `translate(-50%, -50%) scale(${1 / zoom})`,
+              zIndex: currentZIndex,
+            } as CSSProperties
+          }
         >
           <CommentPin corner="top-left" userId={firstComment?.userId} />
         </div>
       </FloatingThread>
     </ReviewCommentActionsContext.Provider>
   );
+}
+
+function getCommentColor(userId: string) {
+  let hash = 0;
+  for (let index = 0; index < userId.length; index += 1) {
+    hash = (hash * 31 + userId.charCodeAt(index)) >>> 0;
+  }
+
+  return COMMENT_COLORS[hash % COMMENT_COLORS.length];
+}
+
+function useMediaQuery(query: string) {
+  const [matches, setMatches] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const updateMatch = () => setMatches(media.matches);
+    updateMatch();
+    media.addEventListener("change", updateMatch);
+    return () => media.removeEventListener("change", updateMatch);
+  }, [query]);
+
+  return matches;
 }
 
 function getCommentText(body: CommentBody | undefined) {

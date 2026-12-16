@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import Image from "next/image";
+import { ImageOff, Minus, Plus, RotateCcw, X } from "lucide-react";
 import { AnchoredThread } from "./AnchoredThread";
 import { PlaceThreadButton } from "./PlaceThreadButton";
 
@@ -155,6 +156,7 @@ export function CommentsCanvas() {
 
           {imageError ? (
             <div className="image-error" role="alert">
+              <ImageOff aria-hidden size={28} />
               <strong>Artwork unavailable</strong>
               <span>Refresh the page to try loading the image again.</span>
             </div>
@@ -174,7 +176,7 @@ export function CommentsCanvas() {
             onClick={() => updateZoom(zoom - ZOOM_STEP)}
             type="button"
           >
-            −
+            <Minus aria-hidden size={17} />
           </button>
           <button
             aria-label="Reset canvas view"
@@ -182,6 +184,7 @@ export function CommentsCanvas() {
             onClick={resetViewport}
             type="button"
           >
+            <RotateCcw aria-hidden size={13} />
             {Math.round(zoom * 100)}%
           </button>
           <button
@@ -190,7 +193,7 @@ export function CommentsCanvas() {
             onClick={() => updateZoom(zoom + ZOOM_STEP)}
             type="button"
           >
-            +
+            <Plus aria-hidden size={17} />
           </button>
         </div>
 
@@ -204,7 +207,7 @@ export function CommentsCanvas() {
               onClick={() => setOperationError(null)}
               type="button"
             >
-              ×
+              <X aria-hidden size={16} />
             </button>
           </div>
         ) : null}
