@@ -9,7 +9,7 @@ async function openReview(page: Page, url = reviewUrl()) {
   await page.goto(url);
   await expect(
     page.getByRole("heading", { name: "Campaign direction" })
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Live", { exact: true })).toBeVisible({
     timeout: 15_000,
   });
@@ -79,6 +79,21 @@ test("loads a responsive collaborative workspace", async ({ page }) => {
     .getByLabel("Collaborative image canvas")
     .boundingBox();
   expect(viewport?.width).toBeLessThanOrEqual(390);
+
+  await placeDraft(page, 0.85, 0.4);
+  const composer = await page.locator(".new-comment-composer").boundingBox();
+  expect(composer).not.toBeNull();
+  expect(composer!.x).toBeGreaterThanOrEqual(8);
+  expect(composer!.x + composer!.width).toBeLessThanOrEqual(382);
+  await page
+    .getByRole("textbox", { name: "New comment" })
+    .fill("Mobile review");
+  await page.getByRole("button", { name: "Post comment" }).click();
+  await expect(page.getByText("Mobile review", { exact: true })).toBeVisible();
+  const thread = await page.locator(".review-thread").boundingBox();
+  expect(thread).not.toBeNull();
+  expect(thread!.x).toBeGreaterThanOrEqual(8);
+  expect(thread!.x + thread!.width).toBeLessThanOrEqual(382);
 });
 
 test("cancels placement with Escape or an outside click", async ({ page }) => {
@@ -213,11 +228,14 @@ test("keeps an anchor fixed to the image through zoom and pan", async ({
   expect(after.y).toBeCloseTo(before.y, 2);
 });
 
-test("edits a comment and persists the change", async ({ page, browser }) => {
+test("edits and deletes a comment across clients", async ({
+  page,
+  browser,
+}) => {
   const url = await openReview(page);
   await createComment(page, { text: "Original wording" });
 
-  await page.getByRole("button", { name: "Edit comment" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   const editor = page.getByRole("textbox", { name: "Edit comment" });
   await editor.fill("Updated wording");
   const editResponse = page.waitForResponse(
@@ -225,9 +243,8 @@ test("edits a comment and persists the change", async ({ page, browser }) => {
       response.url().endsWith("/api/comments") &&
       response.request().method() === "PATCH"
   );
-  await page.getByRole("button", { name: "Save comment" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect((await editResponse).status()).toBe(200);
-  await page.getByTestId("comment-anchor").click();
   await expect(
     page.getByText("Updated wording", { exact: true })
   ).toBeVisible();
@@ -241,6 +258,19 @@ test("edits a comment and persists the change", async ({ page, browser }) => {
   await expect(
     secondPage.getByText("Updated wording", { exact: true })
   ).toBeVisible();
+
+  page.once("dialog", (dialog) => dialog.accept());
+  const deleteResponse = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/comments") &&
+      response.request().method() === "DELETE"
+  );
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect((await deleteResponse).status()).toBe(200);
+  await expect(page.getByTestId("comment-anchor")).toHaveCount(0);
+  await expect(secondPage.getByTestId("comment-anchor")).toHaveCount(0, {
+    timeout: 15_000,
+  });
   await secondPage.close();
 });
 
