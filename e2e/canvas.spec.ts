@@ -85,10 +85,14 @@ test("loads a responsive collaborative workspace", async ({ page }) => {
   expect(composer).not.toBeNull();
   expect(composer!.x).toBeGreaterThanOrEqual(8);
   expect(composer!.x + composer!.width).toBeLessThanOrEqual(382);
-  const longComment = "Mobile review feedback ".repeat(6).trim();
+  const longComment =
+    "Mobile review feedback " + "unbrokenfeedbacktoken".repeat(8);
   await page.getByRole("textbox", { name: "New comment" }).fill(longComment);
   await page.getByRole("button", { name: "Post comment" }).click();
   await expect(page.getByRole("button", { name: "Show more" })).toBeVisible();
+  await expect(page.locator(".review-comment-body")).toHaveClass(
+    /break-long-token/
+  );
   await page.getByRole("button", { name: "Show more" }).click();
   await expect(page.getByRole("button", { name: "Show less" })).toBeVisible();
   const thread = await page.locator(".review-thread").boundingBox();
@@ -258,6 +262,28 @@ test("edits and deletes a comment across clients", async ({
   test.setTimeout(45_000);
   const url = await openReview(page);
   await createComment(page, { text: "Original wording" });
+
+  const anchor = page.getByTestId("comment-anchor");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("textbox", { name: "Edit comment" }).fill("Discard me");
+  await anchor.click();
+  await expect(page.getByRole("textbox", { name: "Edit comment" })).toHaveCount(
+    0
+  );
+  await anchor.click();
+  await expect(
+    page.getByRole("button", { name: "Edit", exact: true })
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(
+    page.getByRole("alertdialog", { name: "Confirm comment deletion" })
+  ).toBeVisible();
+  await anchor.click();
+  await anchor.click();
+  await expect(
+    page.getByRole("button", { name: "Delete", exact: true })
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const editor = page.getByRole("textbox", { name: "Edit comment" });
