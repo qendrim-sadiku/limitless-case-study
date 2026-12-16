@@ -1,0 +1,265 @@
+import { randomUUID } from "node:crypto";
+import { expect, Page, test } from "@playwright/test";
+
+function reviewUrl() {
+  return `/?reviewId=e2e-${randomUUID()}`;
+}
+
+async function openReview(page: Page, url = reviewUrl()) {
+  await page.goto(url);
+  await expect(
+    page.getByRole("heading", { name: "Campaign direction" })
+  ).toBeVisible();
+  await expect(page.getByText("Live", { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.getByRole("button", { name: "Add a comment" })).toBeEnabled(
+    {
+      timeout: 15_000,
+    }
+  );
+  return url;
+}
+
+async function placeDraft(page: Page, x: number, y: number) {
+  await page.getByRole("button", { name: "Add a comment" }).click();
+  await expect(page.getByText(/Click the artwork to place/)).toBeVisible();
+
+  const artwork = page.getByTestId("artwork");
+  const bounds = await artwork.boundingBox();
+  expect(bounds).not.toBeNull();
+
+  await page.mouse.click(
+    bounds!.x + bounds!.width * x,
+    bounds!.y + bounds!.height * y
+  );
+  await expect(
+    page.getByRole("textbox", { name: "New comment" })
+  ).toBeVisible();
+}
+
+async function createComment(
+  page: Page,
+  options: { text: string; x?: number; y?: number }
+) {
+  const { text, x = 0.4, y = 0.4 } = options;
+  await placeDraft(page, x, y);
+  await page.getByRole("textbox", { name: "New comment" }).fill(text);
+  await page.getByRole("button", { name: "Post comment" }).click();
+  await expect(page.getByText(text, { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+}
+
+async function relativeAnchorPosition(page: Page) {
+  const artwork = await page.getByTestId("artwork").boundingBox();
+  const anchor = await page.getByTestId("comment-anchor").boundingBox();
+  expect(artwork).not.toBeNull();
+  expect(anchor).not.toBeNull();
+
+  return {
+    x: (anchor!.x + anchor!.width / 2 - artwork!.x) / artwork!.width,
+    y: (anchor!.y + anchor!.height / 2 - artwork!.y) / artwork!.height,
+  };
+}
+
+test("loads a responsive collaborative workspace", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openReview(page);
+
+  await expect(
+    page.getByRole("img", { name: "Campaign artwork reading Move with intent" })
+  ).toBeVisible();
+  await expect(page.getByLabel("Canvas zoom controls")).toBeVisible();
+  await expect(
+    page.getByText("Place feedback directly on the artwork")
+  ).toBeHidden();
+
+  const viewport = await page
+    .getByLabel("Collaborative image canvas")
+    .boundingBox();
+  expect(viewport?.width).toBeLessThanOrEqual(390);
+});
+
+test("cancels placement with Escape or an outside click", async ({ page }) => {
+  await openReview(page);
+  const instruction = page.getByText(/Click the artwork to place/);
+
+  await page.getByRole("button", { name: "Add a comment" }).click();
+  await expect(instruction).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(instruction).toBeHidden();
+
+  await page.getByRole("button", { name: "Add a comment" }).click();
+  await page.mouse.click(10, 100);
+  await expect(instruction).toBeHidden();
+  await expect(page.getByRole("textbox", { name: "New comment" })).toHaveCount(
+    0
+  );
+});
+
+test("zooms, clamps limits, pans, and resets the canvas", async ({ page }) => {
+  await openReview(page);
+  const artwork = page.getByTestId("artwork");
+  const reset = page.getByRole("button", { name: "Reset canvas view" });
+  const zoomIn = page.getByRole("button", { name: "Zoom in" });
+  const zoomOut = page.getByRole("button", { name: "Zoom out" });
+
+  await zoomIn.click();
+  await expect(reset).toHaveText("125%");
+  for (let index = 0; index < 5; index += 1) {
+    await zoomIn.click();
+  }
+  await expect(reset).toHaveText("250%");
+  await expect(zoomIn).toBeDisabled();
+
+  await reset.click();
+  await expect(reset).toHaveText("100%");
+
+  const initialTransform = await artwork.getAttribute("style");
+  const bounds = await artwork.boundingBox();
+  expect(bounds).not.toBeNull();
+  const start = {
+    x: bounds!.x + bounds!.width * 0.25,
+    y: bounds!.y + bounds!.height * 0.75,
+  };
+
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 90, start.y + 55, { steps: 5 });
+  await page.mouse.up();
+  await expect
+    .poll(() => artwork.getAttribute("style"))
+    .not.toBe(initialTransform);
+
+  await reset.click();
+  await expect(artwork).toHaveAttribute("style", /0px.*0px.*scale\(1\)/);
+
+  for (let index = 0; index < 2; index += 1) {
+    await zoomOut.click();
+  }
+  await expect(reset).toHaveText("50%");
+  await expect(zoomOut).toBeDisabled();
+});
+
+test("validates comments and opens threads inward near the right edge", async ({
+  page,
+}) => {
+  await openReview(page);
+
+  await placeDraft(page, 0.35, 0.4);
+  await expect(page.locator(".pending-comment")).toHaveAttribute(
+    "data-side",
+    "right"
+  );
+  await expect(
+    page.getByRole("button", { name: "Post comment" })
+  ).toBeDisabled();
+  await page
+    .getByRole("textbox", { name: "New comment" })
+    .fill("Left-side review");
+  await page.getByRole("button", { name: "Post comment" }).click();
+  await expect(
+    page.getByText("Left-side review", { exact: true })
+  ).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await placeDraft(page, 0.9, 0.55);
+  await expect(page.locator(".pending-comment")).toHaveAttribute(
+    "data-side",
+    "left"
+  );
+  await page
+    .getByRole("textbox", { name: "New comment" })
+    .fill("Right-edge review");
+  await page.getByRole("button", { name: "Post comment" }).click();
+
+  const anchors = page.getByTestId("comment-anchor");
+  await expect(anchors).toHaveCount(2);
+  await expect(anchors.nth(1)).toHaveAttribute("data-side", "left");
+  expect(
+    Number(await anchors.nth(1).getAttribute("data-anchor-x"))
+  ).toBeCloseTo(0.9, 1);
+});
+
+test("keeps an anchor fixed to the image through zoom and pan", async ({
+  page,
+}) => {
+  await openReview(page);
+  await createComment(page, { text: "Stable anchor", x: 0.42, y: 0.35 });
+  await page.keyboard.press("Escape");
+
+  const before = await relativeAnchorPosition(page);
+  expect(before.x).toBeCloseTo(0.42, 2);
+  expect(before.y).toBeCloseTo(0.35, 2);
+
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await page.getByRole("button", { name: "Zoom in" }).click();
+
+  const artwork = page.getByTestId("artwork");
+  const bounds = await artwork.boundingBox();
+  expect(bounds).not.toBeNull();
+  const start = {
+    x: bounds!.x + bounds!.width * 0.62,
+    y: bounds!.y + bounds!.height * 0.62,
+  };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 70, start.y + 40, { steps: 5 });
+  await page.mouse.up();
+
+  const after = await relativeAnchorPosition(page);
+  expect(after.x).toBeCloseTo(before.x, 2);
+  expect(after.y).toBeCloseTo(before.y, 2);
+});
+
+test("edits a comment and persists the change", async ({ page, browser }) => {
+  const url = await openReview(page);
+  await createComment(page, { text: "Original wording" });
+
+  await page.getByRole("button", { name: "Edit comment" }).click();
+  const editor = page.getByRole("textbox", { name: "Edit comment" });
+  await editor.fill("Updated wording");
+  const editResponse = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/comments") &&
+      response.request().method() === "PATCH"
+  );
+  await page.getByRole("button", { name: "Save comment" }).click();
+  await expect((await editResponse).status()).toBe(200);
+  await page.getByTestId("comment-anchor").click();
+  await expect(
+    page.getByText("Updated wording", { exact: true })
+  ).toBeVisible();
+
+  const secondPage = await browser.newPage();
+  await openReview(secondPage, url);
+  await expect(secondPage.getByTestId("comment-anchor")).toHaveCount(1, {
+    timeout: 15_000,
+  });
+  await secondPage.getByTestId("comment-anchor").click();
+  await expect(
+    secondPage.getByText("Updated wording", { exact: true })
+  ).toBeVisible();
+  await secondPage.close();
+});
+
+test("synchronizes new comments between two tabs", async ({
+  page,
+  browser,
+}) => {
+  const url = await openReview(page);
+  const secondPage = await browser.newPage();
+  await openReview(secondPage, url);
+  await expect(secondPage.getByTestId("comment-anchor")).toHaveCount(0);
+
+  await createComment(page, { text: "Realtime feedback", x: 0.55, y: 0.6 });
+  await expect(secondPage.getByTestId("comment-anchor")).toHaveCount(1, {
+    timeout: 15_000,
+  });
+  await secondPage.getByTestId("comment-anchor").click();
+  await expect(
+    secondPage.getByText("Realtime feedback", { exact: true })
+  ).toBeVisible();
+  await secondPage.close();
+});
