@@ -1,13 +1,13 @@
 import { Liveblocks } from "@liveblocks/node";
 import { NAMES } from "../../../database";
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 
 /**
  * Authenticating your Liveblocks application
  * https://liveblocks.io/docs/api-reference/authentication
  */
 
-export async function POST(request: NextRequest) {
+export async function POST() {
   const secret = process.env.LIVEBLOCKS_SECRET_KEY;
 
   if (!secret) {
@@ -16,8 +16,9 @@ export async function POST(request: NextRequest) {
 
   const liveblocks = new Liveblocks({ secret });
 
-  // Get the current user's unique id from your database
-  const userIndex = Math.floor(Math.random() * NAMES.length);
+  // Demo authentication uses a stable identity so reconnects and duplicate
+  // development requests cannot switch the current user mid-session.
+  const userIndex = 0;
 
   // Create a session for the current user (access token auth)
   const session = liveblocks.prepareSession(`user-${userIndex}`, {
