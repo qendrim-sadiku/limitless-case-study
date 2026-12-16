@@ -1,7 +1,20 @@
 import { CommentBody, ThreadData } from "@liveblocks/client";
 import { useRoom, useSelf } from "@liveblocks/react/suspense";
-import { CommentPin, FloatingThread } from "@liveblocks/react-ui";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import {
+  Comment,
+  CommentPin,
+  CommentProps,
+  FloatingThread,
+} from "@liveblocks/react-ui";
+import {
+  createContext,
+  FormEvent,
+  ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { getThreadSide } from "../canvas";
 import { useMaxZIndex } from "../hooks";
 
@@ -10,6 +23,26 @@ type AnchoredThreadProps = {
   zoom: number;
 };
 
+const ReviewCommentActionsContext = createContext<{
+  commentId?: string;
+  content: ReactNode;
+}>({ content: null });
+
+function ReviewComment(props: CommentProps) {
+  const actions = useContext(ReviewCommentActionsContext);
+
+  return (
+    <Comment
+      {...props}
+      additionalContent={
+        props.comment.id === actions.commentId ? actions.content : null
+      }
+      showActions={false}
+      showReactions={false}
+    />
+  );
+}
+
 export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
   const defaultOpen = useMemo(() => {
     return Number(new Date()) - Number(new Date(thread.createdAt)) <= 100;
@@ -17,7 +50,8 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [editError, setEditError] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const firstComment = thread.comments[0];
   const [editText, setEditText] = useState(() =>
     firstComment ? getCommentText(firstComment.body) : ""
@@ -35,16 +69,14 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
     }
   }, [firstComment, isEditing]);
 
-  const handleEdit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
+  const saveEdit = async () => {
     const text = editText.trim();
     if (!firstComment || !text) {
       return;
     }
 
     setIsSaving(true);
-    setEditError(null);
+    setActionError(null);
 
     try {
       const response = await fetch("/api/comments", {
@@ -64,7 +96,7 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
 
       setIsEditing(false);
     } catch (error) {
-      setEditError(
+      setActionError(
         error instanceof Error
           ? error.message
           : "The comment could not be updated."
@@ -74,11 +106,137 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
     }
   };
 
+  const handleEdit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    void saveEdit();
+  };
+
+  const handleDelete = async () => {
+    if (
+      isDeleting ||
+      !firstComment ||
+      !window.confirm("Delete this comment permanently?")
+    ) {
+      return;
+    }
+
+    setIsDeleting(true);
+    setActionError(null);
+
+    try {
+      const response = await fetch("/api/comments", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          roomId: room.id,
+          threadId: thread.id,
+          commentId: firstComment.id,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("The comment could not be deleted.");
+      }
+
+      setIsOpen(false);
+    } catch (error) {
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : "The comment could not be deleted."
+      );
+      setIsEditing(true);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const startEditing = () => {
+    setActionError(null);
+    setIsEditing(true);
+  };
+
+  const commentControls = canEdit ? (
+    isEditing ? (
+      <form className="inline-comment-editor" onSubmit={handleEdit}>
+        <label htmlFor={`edit-${firstComment.id}`}>Edit comment</label>
+        <textarea
+          autoFocus
+          disabled={isSaving}
+          id={`edit-${firstComment.id}`}
+          onChange={(event) => setEditText(event.target.value)}
+          onPointerDown={(event) => event.stopPropagation()}
+          rows={2}
+          value={editText}
+        />
+        {actionError ? (
+          <p className="edit-comment-error" role="alert">
+            {actionError}
+          </p>
+        ) : null}
+        <div className="inline-comment-actions">
+          <button
+            disabled={isSaving}
+            onPointerDown={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              setIsEditing(false);
+            }}
+            type="button"
+          >
+            Cancel
+          </button>
+          <button
+            disabled={!editText.trim() || isSaving}
+            onPointerDown={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              void saveEdit();
+            }}
+            type="button"
+          >
+            {isSaving ? "Saving…" : "Save"}
+          </button>
+        </div>
+      </form>
+    ) : (
+      <div className="review-comment-actions">
+        <button
+          onPointerDown={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            startEditing();
+          }}
+          type="button"
+        >
+          Edit
+        </button>
+        <button
+          className="delete-comment-button"
+          disabled={isDeleting}
+          onPointerDown={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            void handleDelete();
+          }}
+          type="button"
+        >
+          {isDeleting ? "Deleting…" : "Delete"}
+        </button>
+      </div>
+    )
+  ) : null;
+
   return (
-    <>
+    <ReviewCommentActionsContext.Provider
+      value={{ commentId: firstComment?.id, content: commentControls }}
+    >
       <FloatingThread
         align="start"
+        className="review-thread"
         defaultOpen={defaultOpen}
+        components={{ Comment: ReviewComment }}
         onOpenChange={setIsOpen}
         open={isOpen}
         showActions={false}
@@ -106,61 +264,7 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
           <CommentPin corner="top-left" userId={firstComment?.userId} />
         </div>
       </FloatingThread>
-
-      {(isOpen || isEditing) && canEdit ? (
-        <div
-          className="comment-edit-anchor"
-          data-editing={isEditing || undefined}
-          data-side={side}
-          onPointerDown={(event) => event.stopPropagation()}
-          style={{
-            left: `${thread.metadata.x * 100}%`,
-            top: `${thread.metadata.y * 100}%`,
-            transform: `translate(-50%, -50%) scale(${1 / zoom})`,
-            zIndex: currentZIndex + 1,
-          }}
-        >
-          {isEditing ? (
-            <form className="edit-comment-composer" onSubmit={handleEdit}>
-              <label htmlFor={`edit-${firstComment.id}`}>Edit comment</label>
-              <textarea
-                autoFocus
-                disabled={isSaving}
-                id={`edit-${firstComment.id}`}
-                onChange={(event) => setEditText(event.target.value)}
-                rows={3}
-                value={editText}
-              />
-              {editError ? (
-                <p className="edit-comment-error" role="alert">
-                  {editError}
-                </p>
-              ) : null}
-              <div className="new-comment-actions">
-                <button
-                  disabled={isSaving}
-                  onClick={() => setIsEditing(false)}
-                  type="button"
-                >
-                  Cancel
-                </button>
-                <button disabled={!editText.trim() || isSaving} type="submit">
-                  {isSaving ? "Saving…" : "Save comment"}
-                </button>
-              </div>
-            </form>
-          ) : (
-            <button
-              className="edit-comment-button"
-              onClick={() => setIsEditing(true)}
-              type="button"
-            >
-              Edit comment
-            </button>
-          )}
-        </div>
-      ) : null}
-    </>
+    </ReviewCommentActionsContext.Provider>
   );
 }
 

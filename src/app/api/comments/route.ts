@@ -3,23 +3,24 @@ import { NextRequest, NextResponse } from "next/server";
 
 const DEMO_USER_ID = "user-0";
 
-export async function PATCH(request: NextRequest) {
-  const secret = process.env.LIVEBLOCKS_SECRET_KEY;
+type CommentIdentifiers = {
+  commentId: string;
+  roomId: string;
+  threadId: string;
+};
 
-  if (!secret) {
+export async function PATCH(request: NextRequest) {
+  const liveblocks = getLiveblocks();
+  if (!liveblocks) {
     return new NextResponse("Missing LIVEBLOCKS_SECRET_KEY", { status: 500 });
   }
 
   const payload = (await request.json()) as Record<string, unknown>;
-  const { commentId, roomId, text, threadId } = payload;
+  const identifiers = getCommentIdentifiers(payload);
+  const text = payload.text;
 
   if (
-    typeof roomId !== "string" ||
-    !roomId.startsWith("limitless:case-study:") ||
-    typeof threadId !== "string" ||
-    !threadId.startsWith("th_") ||
-    typeof commentId !== "string" ||
-    !commentId.startsWith("cm_") ||
+    !identifiers ||
     typeof text !== "string" ||
     !text.trim() ||
     text.trim().length > 2_000
@@ -27,38 +28,13 @@ export async function PATCH(request: NextRequest) {
     return new NextResponse("Invalid comment edit", { status: 400 });
   }
 
-  const liveblocks = new Liveblocks({ secret });
-
   try {
-    let thread;
-
-    for (let attempt = 0; attempt < 6; attempt += 1) {
-      try {
-        thread = await liveblocks.getThread({ roomId, threadId });
-        break;
-      } catch (error) {
-        if (attempt === 5) {
-          throw error;
-        }
-
-        await new Promise((resolve) => setTimeout(resolve, 300));
-      }
-    }
-
-    if (!thread) {
-      return new NextResponse("Comment not found", { status: 404 });
-    }
-
-    const comment = thread.comments.find((item) => item.id === commentId);
-
-    if (!comment || comment.userId !== DEMO_USER_ID) {
+    if (!(await isOwnedComment(liveblocks, identifiers))) {
       return new NextResponse("Comment not found", { status: 404 });
     }
 
     await liveblocks.editComment({
-      roomId,
-      threadId,
-      commentId,
+      ...identifiers,
       data: {
         body: {
           version: 1,
@@ -77,4 +53,83 @@ export async function PATCH(request: NextRequest) {
     console.error("Liveblocks comment edit failed", error);
     return new NextResponse("Could not edit comment", { status: 500 });
   }
+}
+
+export async function DELETE(request: NextRequest) {
+  const liveblocks = getLiveblocks();
+  if (!liveblocks) {
+    return new NextResponse("Missing LIVEBLOCKS_SECRET_KEY", { status: 500 });
+  }
+
+  const payload = (await request.json()) as Record<string, unknown>;
+  const identifiers = getCommentIdentifiers(payload);
+
+  if (!identifiers) {
+    return new NextResponse("Invalid comment deletion", { status: 400 });
+  }
+
+  try {
+    if (!(await isOwnedComment(liveblocks, identifiers))) {
+      return new NextResponse("Comment not found", { status: 404 });
+    }
+
+    await liveblocks.deleteComment(identifiers);
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Liveblocks comment deletion failed", error);
+    return new NextResponse("Could not delete comment", { status: 500 });
+  }
+}
+
+function getLiveblocks() {
+  const secret = process.env.LIVEBLOCKS_SECRET_KEY;
+  return secret ? new Liveblocks({ secret }) : null;
+}
+
+function getCommentIdentifiers(
+  payload: Record<string, unknown>
+): CommentIdentifiers | null {
+  const { commentId, roomId, threadId } = payload;
+
+  if (
+    typeof roomId !== "string" ||
+    !roomId.startsWith("limitless:case-study:") ||
+    typeof threadId !== "string" ||
+    !threadId.startsWith("th_") ||
+    typeof commentId !== "string" ||
+    !commentId.startsWith("cm_")
+  ) {
+    return null;
+  }
+
+  return { commentId, roomId, threadId };
+}
+
+async function isOwnedComment(
+  liveblocks: Liveblocks,
+  { commentId, roomId, threadId }: CommentIdentifiers
+) {
+  const thread = await getThreadWithRetry(liveblocks, roomId, threadId);
+  const comment = thread.comments.find((item) => item.id === commentId);
+  return comment?.userId === DEMO_USER_ID;
+}
+
+async function getThreadWithRetry(
+  liveblocks: Liveblocks,
+  roomId: string,
+  threadId: string
+) {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    try {
+      return await liveblocks.getThread({ roomId, threadId });
+    } catch (error) {
+      if (attempt === 5) {
+        throw error;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+  }
+
+  throw new Error("Thread not found");
 }

@@ -1,6 +1,13 @@
 import { useCreateThread, useSelf } from "@liveblocks/react/suspense";
 import { CommentPin } from "@liveblocks/react-ui";
-import { FormEvent, RefObject, useCallback, useEffect, useState } from "react";
+import {
+  CSSProperties,
+  FormEvent,
+  RefObject,
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
 import { getImageAnchor, getThreadSide, ImageAnchor } from "../canvas";
 import { useMaxZIndex } from "../hooks";
 
@@ -149,7 +156,14 @@ function ThreadComposer({
       className="pending-comment"
       data-side={side}
       onPointerDown={(event) => event.stopPropagation()}
-      style={{ left: anchor.clientX, top: anchor.clientY }}
+      style={
+        {
+          left: anchor.clientX,
+          top: anchor.clientY,
+          "--comment-x": `${anchor.clientX}px`,
+          "--comment-y": `${anchor.clientY}px`,
+        } as CSSProperties
+      }
     >
       <CommentPin
         className="pending-comment-anchor"
