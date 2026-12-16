@@ -1,5 +1,5 @@
 import { CommentBody, ThreadData } from "@liveblocks/client";
-import { useEditComment, useSelf } from "@liveblocks/react/suspense";
+import { useRoom, useSelf } from "@liveblocks/react/suspense";
 import { CommentPin, FloatingThread } from "@liveblocks/react-ui";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { getThreadSide } from "../canvas";
@@ -16,12 +16,14 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
   }, [thread]);
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
   const firstComment = thread.comments[0];
   const [editText, setEditText] = useState(() =>
     firstComment ? getCommentText(firstComment.body) : ""
   );
   const currentUserId = useSelf((me) => me.id);
-  const editComment = useEditComment();
+  const room = useRoom();
   const maxZIndex = useMaxZIndex();
   const side = getThreadSide(thread.metadata.x);
   const currentZIndex = isOpen ? maxZIndex + 1 : thread.metadata.zIndex || 0;
@@ -33,7 +35,7 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
     }
   }, [firstComment, isEditing]);
 
-  const handleEdit = (event: FormEvent<HTMLFormElement>) => {
+  const handleEdit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     const text = editText.trim();
@@ -41,20 +43,35 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
       return;
     }
 
-    editComment({
-      threadId: thread.id,
-      commentId: firstComment.id,
-      body: {
-        version: 1,
-        content: [
-          {
-            type: "paragraph",
-            children: [{ text }],
-          },
-        ],
-      },
-    });
-    setIsEditing(false);
+    setIsSaving(true);
+    setEditError(null);
+
+    try {
+      const response = await fetch("/api/comments", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          roomId: room.id,
+          threadId: thread.id,
+          commentId: firstComment.id,
+          text,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("The comment could not be updated.");
+      }
+
+      setIsEditing(false);
+    } catch (error) {
+      setEditError(
+        error instanceof Error
+          ? error.message
+          : "The comment could not be updated."
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -108,17 +125,27 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
               <label htmlFor={`edit-${firstComment.id}`}>Edit comment</label>
               <textarea
                 autoFocus
+                disabled={isSaving}
                 id={`edit-${firstComment.id}`}
                 onChange={(event) => setEditText(event.target.value)}
                 rows={3}
                 value={editText}
               />
+              {editError ? (
+                <p className="edit-comment-error" role="alert">
+                  {editError}
+                </p>
+              ) : null}
               <div className="new-comment-actions">
-                <button onClick={() => setIsEditing(false)} type="button">
+                <button
+                  disabled={isSaving}
+                  onClick={() => setIsEditing(false)}
+                  type="button"
+                >
                   Cancel
                 </button>
-                <button disabled={!editText.trim()} type="submit">
-                  Save comment
+                <button disabled={!editText.trim() || isSaving} type="submit">
+                  {isSaving ? "Saving…" : "Save comment"}
                 </button>
               </div>
             </form>

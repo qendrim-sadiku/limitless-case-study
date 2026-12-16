@@ -272,6 +272,13 @@ body {
   box-shadow: 0 0 0 3px rgb(99 102 241 / 14%);
 }
 
+.edit-comment-error {
+  margin: 8px 0 0;
+  color: #b42318;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 .pending-comment {
   position: fixed;
   z-index: 41;
