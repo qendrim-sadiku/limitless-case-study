@@ -1,3 +1,4 @@
+import "@fontsource-variable/manrope";
 import "../styles/globals.css";
 import { Suspense } from "react";
 import { Providers } from "./Providers";

@@ -21,6 +21,7 @@ body {
   padding: 0;
   margin: 0;
   font-family:
+    "Manrope Variable",
     -apple-system,
     BlinkMacSystemFont,
     Segoe UI,
@@ -250,6 +251,7 @@ body {
 }
 
 .review-comment .lb-comment-content {
+  padding-block-start: 12px;
   padding-inline-start: 0;
 }
 
@@ -261,8 +263,8 @@ body {
 }
 
 .review-comment-actions {
-  margin-top: 10px;
-  padding-top: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
@@ -270,17 +272,18 @@ body {
 }
 
 .review-comment-actions button {
-  padding: 5px 8px;
+  min-height: 38px;
+  padding: 8px 10px;
   color: #4f46e5;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   background: #f2f2ff;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   justify-content: center;
   transition:
@@ -315,7 +318,7 @@ body {
   margin: 0;
   color: #34394a;
   font-size: 13px;
-  line-height: 1.55;
+  line-height: 1.65;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -328,8 +331,8 @@ body {
 }
 
 .show-more-button {
-  margin-top: 7px;
-  padding: 4px 7px 4px 5px;
+  margin-top: 9px;
+  padding: 5px 8px 5px 6px;
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -352,8 +355,8 @@ body {
 }
 
 .delete-confirmation {
-  margin-top: 10px;
-  padding-top: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
   border-top: 1px solid #eceef2;
 }
 
@@ -361,32 +364,36 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 7px;
+  margin-bottom: 10px;
   color: #4f5562;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
 }
 
 .delete-confirmation > div {
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .delete-confirmation button {
-  padding: 5px 8px;
+  min-height: 38px;
+  padding: 8px 10px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   background: #f3f4f6;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
+  justify-content: center;
   transition:
+    color 140ms ease,
     background 140ms ease,
+    border-color 140ms ease,
     transform 140ms ease;
 }
 
@@ -398,37 +405,48 @@ body {
 .delete-confirmation .delete-comment-button {
   color: #fff;
   background: #b42318;
+  border-color: #b42318;
+}
+
+.delete-confirmation .delete-comment-button:hover:not(:disabled) {
+  background: #971f16;
+  border-color: #971f16;
 }
 
 .inline-comment-editor {
-  margin-top: 0;
+  margin-top: 2px;
+  margin-inline: -6px;
   padding-top: 0;
+  width: calc(100% + 12px);
   border-top: 0;
 }
 
 .inline-comment-editor label {
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   display: flex;
   align-items: center;
   gap: 5px;
   color: var(--comment-accent);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
+  padding-inline: 6px;
 }
 
 .inline-comment-editor textarea {
   width: 100%;
-  min-height: 88px;
-  padding: 9px 10px;
+  min-height: 128px;
+  max-height: 220px;
+  padding: 12px 13px;
   resize: none;
   color: var(--ink);
   background: #fff;
   border: 1px solid #dfe1e6;
-  border-radius: 7px;
+  border-radius: 10px;
   outline: none;
   font: inherit;
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: 13px;
+  line-height: 1.6;
+  field-sizing: content;
   transition:
     border-color 140ms ease,
     box-shadow 140ms ease,
@@ -441,22 +459,23 @@ body {
 }
 
 .inline-comment-actions {
-  margin-top: 9px;
+  margin-top: 12px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
 }
 
 .inline-comment-actions button {
-  padding: 5px 8px;
+  min-height: 38px;
+  padding: 8px 10px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   border: 1px solid #e5e7ec;
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   justify-content: center;
   transition:
@@ -468,6 +487,16 @@ body {
   color: #fff;
   background: var(--accent);
   border-color: var(--accent);
+}
+
+.inline-comment-actions button:first-child:hover:not(:disabled) {
+  background: #e8eaf0;
+  border-color: #d9dce3;
+}
+
+.inline-comment-actions button:last-child:hover:not(:disabled) {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
 }
 
 .review-comment.is-editing .review-comment-body,
@@ -940,22 +969,26 @@ body {
   }
 
   .lb-root.review-thread {
-    width: min(240px, calc(100vw - 24px));
-    max-width: calc(100vw - 40px);
+    width: min(260px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
     max-height: calc(100dvh - 104px);
     font-size: 13px;
   }
 
   .lb-root.review-thread[data-side="right"] {
-    translate: -84px 46px;
+    translate: -100px 46px;
   }
 
   .lb-root.review-thread[data-side="left"] {
-    translate: 84px 46px;
+    translate: 100px 46px;
   }
 
   .lb-root.review-thread.review-thread-near-left[data-side="right"] {
-    translate: 0 46px;
+    translate: -12px 46px;
+  }
+
+  .lb-root.review-thread.review-thread-near-right[data-side="left"] {
+    translate: 36px 46px;
   }
 
   .review-comment .lb-comment-details-labels {

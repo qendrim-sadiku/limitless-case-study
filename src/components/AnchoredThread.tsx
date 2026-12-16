@@ -379,6 +379,13 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
       </div>
     )
   ) : null;
+  const mobilePositionClass = !isMobile
+    ? ""
+    : thread.metadata.x < 0.25
+      ? "review-thread-near-left"
+      : thread.metadata.x > 0.75
+        ? "review-thread-near-right"
+        : "";
 
   return (
     <ReviewCommentActionsContext.Provider
@@ -391,7 +398,7 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
     >
       <FloatingThread
         align="start"
-        className={`review-thread ${isMobile && side === "right" && thread.metadata.x < 0.25 ? "review-thread-near-left" : ""}`}
+        className={`review-thread ${mobilePositionClass}`}
         defaultOpen={defaultOpen}
         components={{ Comment: ReviewComment }}
         onOpenChange={setIsOpen}
