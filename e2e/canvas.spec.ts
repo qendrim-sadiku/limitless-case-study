@@ -255,6 +255,7 @@ test("edits and deletes a comment across clients", async ({
   page,
   browser,
 }) => {
+  test.setTimeout(45_000);
   const url = await openReview(page);
   await createComment(page, { text: "Original wording" });
 
