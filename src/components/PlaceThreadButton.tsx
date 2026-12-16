@@ -14,6 +14,7 @@ type PlaceThreadButtonProps = {
 };
 
 export function PlaceThreadButton({ documentRef }: PlaceThreadButtonProps) {
+  const creatorId = useSelf((me) => me.id);
   const [state, setState] = useState<"initial" | "placing" | "placed">(
     "initial"
   );
@@ -44,6 +45,7 @@ export function PlaceThreadButton({ documentRef }: PlaceThreadButtonProps) {
       <button
         aria-label="Add a comment"
         className="add-comment-button"
+        disabled={!creatorId}
         onClick={() => setState("placing")}
         type="button"
       >
@@ -90,8 +92,12 @@ export function PlaceThreadButton({ documentRef }: PlaceThreadButtonProps) {
         </div>
       ) : null}
 
-      {state === "placed" && anchor ? (
-        <ThreadComposer anchor={anchor} onSubmit={reset} />
+      {state === "placed" && anchor && creatorId ? (
+        <ThreadComposer
+          anchor={anchor}
+          creatorId={creatorId}
+          onSubmit={reset}
+        />
       ) : null}
     </>
   );
@@ -99,12 +105,13 @@ export function PlaceThreadButton({ documentRef }: PlaceThreadButtonProps) {
 
 function ThreadComposer({
   anchor,
+  creatorId,
   onSubmit,
 }: {
   anchor: PendingAnchor;
+  creatorId: string;
   onSubmit: () => void;
 }) {
-  const creatorId = useSelf((me) => me.id);
   const maxZIndex = useMaxZIndex();
 
   return (
@@ -126,7 +133,7 @@ function ThreadComposer({
           left: anchor.clientX,
           top: anchor.clientY,
         }}
-        userId={creatorId ?? undefined}
+        userId={creatorId}
       />
     </FloatingComposer>
   );

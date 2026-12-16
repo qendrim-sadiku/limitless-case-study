@@ -239,6 +239,11 @@ body {
   background: #30333a;
 }
 
+.add-comment-button:disabled {
+  background: #737782;
+  cursor: wait;
+}
+
 .add-comment-button:focus-visible {
   outline: 3px solid rgb(99 102 241 / 42%);
   outline-offset: 2px;
