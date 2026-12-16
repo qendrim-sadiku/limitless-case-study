@@ -10,6 +10,7 @@ declare global {
     };
     // Custom metadata set on threads, for useThreads, useCreateThread, etc.
     ThreadMetadata: {
+      // Normalized image coordinates in the range 0..1
       x: number;
       y: number;
       zIndex: number;

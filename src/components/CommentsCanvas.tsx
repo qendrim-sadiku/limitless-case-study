@@ -1,14 +1,4 @@
-import { ThreadData } from "@liveblocks/client";
-import { useThreads, useEditThreadMetadata } from "@liveblocks/react/suspense";
-import {
-  DataRef,
-  DndContext,
-  DragEndEvent,
-  PointerSensor,
-  TouchSensor,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
+import { useThreads } from "@liveblocks/react/suspense";
 import {
   PointerEvent as ReactPointerEvent,
   useCallback,
@@ -16,9 +6,8 @@ import {
   useState,
 } from "react";
 import Image from "next/image";
+import { AnchoredThread } from "./AnchoredThread";
 import { PlaceThreadButton } from "./PlaceThreadButton";
-import { DraggableThread } from "./DraggableThread";
-import { useMaxZIndex } from "../hooks";
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 2.5;
@@ -37,12 +26,11 @@ type PanSession = Pan & {
 
 export function CommentsCanvas() {
   const { threads } = useThreads();
-  const editThreadMetadata = useEditThreadMetadata();
-  const maxZIndex = useMaxZIndex();
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<Pan>({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
   const panSession = useRef<PanSession | null>(null);
+  const documentRef = useRef<HTMLDivElement>(null);
 
   const updateZoom = useCallback((nextZoom: number) => {
     setZoom(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextZoom)));
@@ -101,40 +89,6 @@ export function CommentsCanvas() {
     []
   );
 
-  // Allow click event on avatar if thread moved less than 3px
-  const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 3,
-      },
-    }),
-    useSensor(TouchSensor, {
-      activationConstraint: {
-        distance: 3,
-      },
-    })
-  );
-
-  // On drag end, update thread metadata with new coords and highest z-index
-  const handleDragEnd = useCallback(
-    ({ active, delta }: DragEndEvent) => {
-      const thread = (active.data as DataRef<{ thread: ThreadData }>).current
-        ?.thread;
-      if (!thread) {
-        return;
-      }
-      editThreadMetadata({
-        threadId: thread.id,
-        metadata: {
-          x: thread.metadata.x + delta.x,
-          y: thread.metadata.y + delta.y,
-          zIndex: maxZIndex + 1,
-        },
-      });
-    },
-    [editThreadMetadata, maxZIndex]
-  );
-
   return (
     <div className="canvas-shell">
       <header className="canvas-header">
@@ -153,6 +107,7 @@ export function CommentsCanvas() {
           onPointerDown={handlePanStart}
           onPointerMove={handlePanMove}
           onPointerUp={handlePanEnd}
+          ref={documentRef}
           style={{
             transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px)) scale(${zoom})`,
           }}
@@ -166,6 +121,12 @@ export function CommentsCanvas() {
             src="/campaign-review.svg"
             width={1200}
           />
+
+          <div className="comments-layer">
+            {threads.map((thread) => (
+              <AnchoredThread key={thread.id} thread={thread} zoom={zoom} />
+            ))}
+          </div>
         </div>
 
         <div className="canvas-controls" aria-label="Canvas zoom controls">
@@ -195,14 +156,7 @@ export function CommentsCanvas() {
           </button>
         </div>
 
-        <div className="comments-layer">
-          <DndContext onDragEnd={handleDragEnd} sensors={sensors}>
-            {threads.map((thread) => (
-              <DraggableThread key={thread.id} thread={thread} />
-            ))}
-          </DndContext>
-        </div>
-        <PlaceThreadButton />
+        <PlaceThreadButton documentRef={documentRef} />
       </div>
     </div>
   );

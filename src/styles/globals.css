@@ -128,8 +128,75 @@ body {
   pointer-events: none;
 }
 
-.comments-layer > * {
+.comment-anchor {
+  position: absolute;
+  transform-origin: center;
   pointer-events: auto;
+}
+
+.pending-comment-anchor {
+  position: fixed;
+  z-index: 41;
+  transform: translate(-50%, -50%);
+}
+
+.add-comment-button {
+  position: absolute;
+  z-index: 30;
+  top: 16px;
+  right: 16px;
+  height: 40px;
+  padding: 0 15px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #fff;
+  background: #16181d;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: 0 7px 24px rgb(23 27 38 / 20%);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.add-comment-button span {
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.add-comment-button:hover {
+  background: #30333a;
+}
+
+.add-comment-button:focus-visible {
+  outline: 3px solid rgb(99 102 241 / 42%);
+  outline-offset: 2px;
+}
+
+.placement-overlay {
+  position: absolute;
+  z-index: 40;
+  inset: 0;
+  background: rgb(9 11 17 / 16%);
+  cursor: crosshair;
+}
+
+.placement-instruction {
+  position: absolute;
+  z-index: 42;
+  top: 18px;
+  left: 50%;
+  padding: 9px 13px;
+  transform: translateX(-50%);
+  color: #fff;
+  background: rgb(22 24 29 / 90%);
+  border-radius: 9px;
+  box-shadow: 0 7px 24px rgb(23 27 38 / 18%);
+  font-size: 12px;
+  pointer-events: none;
 }
 
 .canvas-controls {

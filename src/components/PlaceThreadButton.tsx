@@ -1,162 +1,133 @@
-import { useCallback, useEffect, useState } from "react";
-import { CommentPin, FloatingComposer } from "@liveblocks/react-ui";
 import { useSelf } from "@liveblocks/react";
+import { CommentPin, FloatingComposer } from "@liveblocks/react-ui";
+import { RefObject, useCallback, useEffect, useState } from "react";
+import { getImageAnchor, getThreadSide, ImageAnchor } from "../canvas";
 import { useMaxZIndex } from "../hooks";
 
-export function PlaceThreadButton() {
+type PendingAnchor = ImageAnchor & {
+  clientX: number;
+  clientY: number;
+};
+
+type PlaceThreadButtonProps = {
+  documentRef: RefObject<HTMLDivElement | null>;
+};
+
+export function PlaceThreadButton({ documentRef }: PlaceThreadButtonProps) {
   const [state, setState] = useState<"initial" | "placing" | "placed">(
     "initial"
   );
-  const [coords, setCoords] = useState({ x: 0, y: 0 });
+  const [anchor, setAnchor] = useState<PendingAnchor | null>(null);
 
   const reset = useCallback(() => {
     setState("initial");
-    setCoords({ x: 0, y: 0 });
+    setAnchor(null);
   }, []);
+
+  useEffect(() => {
+    if (state === "initial") {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        reset();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [reset, state]);
 
   return (
     <>
-      {/* Allows you to place floating composers */}
-      <div style={{ position: "absolute", top: 12, right: 12 }}>
-        <button
-          onClick={() => setState("placing")}
-          style={{
-            cursor: state === "placing" ? "none" : undefined,
-            background: "#ffffff",
-            border: "1px solid #00000030",
-            borderRadius: 8,
-            width: 36,
-            height: 36,
-            fontSize: 24,
-          }}
-        >
-          +
-        </button>
-      </div>
+      <button
+        aria-label="Add a comment"
+        className="add-comment-button"
+        onClick={() => setState("placing")}
+        type="button"
+      >
+        <span aria-hidden>+</span>
+        Comment
+      </button>
 
-      {/* Overlay that lets you click and cancel placing */}
-      <div
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          bottom: 0,
-          right: 0,
-          background: "rgba(0, 0, 0, 0.2)",
-          pointerEvents: state === "initial" ? "none" : undefined,
-          opacity: state !== "initial" ? 1 : 0,
-        }}
-        onClick={reset}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          reset();
-        }}
-      />
-
-      {/* The visible cursor when you're placing */}
-      {state === "placing" ? (
+      {state !== "initial" ? (
         <div
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            cursor: "none",
-          }}
-          onClick={(e) => {
-            // On click, get coords and place down composer
-            setCoords({ x: e.clientX, y: e.clientY });
+          className="placement-overlay"
+          onClick={(event) => {
+            if (state !== "placing") {
+              reset();
+              return;
+            }
+
+            const bounds = documentRef.current?.getBoundingClientRect();
+            const imageAnchor = bounds
+              ? getImageAnchor({ x: event.clientX, y: event.clientY }, bounds)
+              : null;
+
+            if (!imageAnchor) {
+              reset();
+              return;
+            }
+
+            setAnchor({
+              ...imageAnchor,
+              clientX: event.clientX,
+              clientY: event.clientY,
+            });
             setState("placed");
           }}
-          onContextMenu={(e) => {
-            e.preventDefault();
+          onContextMenu={(event) => {
+            event.preventDefault();
             reset();
           }}
-        >
-          <NewThreadCursor />
+        />
+      ) : null}
+
+      {state === "placing" ? (
+        <div className="placement-instruction" role="status">
+          Click the artwork to place your comment · Esc to cancel
         </div>
       ) : null}
 
-      {/* When cursor placed, show a composer on the canvas */}
-      {state === "placed" ? (
-        <ThreadComposer coords={coords} onSubmit={() => setState("initial")} />
+      {state === "placed" && anchor ? (
+        <ThreadComposer anchor={anchor} onSubmit={reset} />
       ) : null}
     </>
   );
 }
 
 function ThreadComposer({
-  coords,
+  anchor,
   onSubmit,
 }: {
-  coords: { x: number; y: number };
+  anchor: PendingAnchor;
   onSubmit: () => void;
 }) {
-  // Get the current user
   const creatorId = useSelf((me) => me.id);
-  // Create thread above other threads
   const maxZIndex = useMaxZIndex();
 
   return (
     <FloatingComposer
-      defaultOpen={true}
+      defaultOpen
       metadata={{
-        x: coords.x,
-        y: coords.y,
+        x: anchor.x,
+        y: anchor.y,
         zIndex: maxZIndex + 1,
       }}
       onComposerSubmit={onSubmit}
+      side={getThreadSide(anchor.x)}
+      sideOffset={10}
     >
       <CommentPin
-        userId={creatorId ?? undefined}
+        className="pending-comment-anchor"
         corner="top-left"
         style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          transform: `translate(${coords.x}px, ${coords.y}px)`,
+          left: anchor.clientX,
+          top: anchor.clientY,
         }}
+        userId={creatorId ?? undefined}
       />
     </FloatingComposer>
-  );
-}
-
-// Render the new thread component over the current user's cursor
-function NewThreadCursor() {
-  const [coords, setCoords] = useState({
-    x: -10000,
-    y: -10000,
-  });
-
-  useEffect(() => {
-    const updatePosition = (e: MouseEvent) => {
-      setCoords({
-        x: e.clientX,
-        y: e.clientY,
-      });
-    };
-
-    document.addEventListener("mousemove", updatePosition, false);
-    document.addEventListener("mouseenter", updatePosition, false);
-
-    return () => {
-      document.removeEventListener("mousemove", updatePosition);
-      document.removeEventListener("mouseenter", updatePosition);
-    };
-  }, []);
-
-  return (
-    <CommentPin
-      corner="top-left"
-      style={{
-        cursor: "none",
-        position: "fixed",
-        top: 0,
-        left: 0,
-        transform: `translate(${coords.x}px, ${coords.y}px)`,
-        zIndex: 99999999999,
-      }}
-    />
   );
 }
