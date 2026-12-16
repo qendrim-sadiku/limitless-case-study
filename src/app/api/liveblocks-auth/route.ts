@@ -1,13 +1,13 @@
 import { Liveblocks } from "@liveblocks/node";
 import { NAMES } from "../../../database";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 /**
  * Authenticating your Liveblocks application
  * https://liveblocks.io/docs/api-reference/authentication
  */
 
-export async function POST() {
+export async function POST(request: NextRequest) {
   const secret = process.env.LIVEBLOCKS_SECRET_KEY;
 
   if (!secret) {
@@ -15,6 +15,14 @@ export async function POST() {
   }
 
   const liveblocks = new Liveblocks({ secret });
+  const { room } = (await request.json()) as { room?: unknown };
+
+  if (
+    typeof room !== "string" ||
+    !room.startsWith("limitless:case-study:")
+  ) {
+    return new NextResponse("Invalid room", { status: 403 });
+  }
 
   // Demo authentication uses a stable identity so reconnects and duplicate
   // development requests cannot switch the current user mid-session.
@@ -28,8 +36,8 @@ export async function POST() {
     },
   });
 
-  // Use a naming pattern to allow access to rooms with a wildcard
-  session.allow("limitless:case-study:*", ["*:write"]);
+  // Grant this demo user access only to the room requested by the client.
+  session.allow(room, ["*:write"]);
 
   // Authorize the user and return the result
   const { status, body } = await session.authorize();
