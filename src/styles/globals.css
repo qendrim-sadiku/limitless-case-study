@@ -202,6 +202,76 @@ body {
   pointer-events: auto;
 }
 
+.comment-edit-anchor {
+  position: absolute;
+  transform-origin: center;
+  pointer-events: auto;
+}
+
+.edit-comment-button {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  padding: 5px 8px;
+  transform: translateX(-50%);
+  color: #4f46e5;
+  background: #fff;
+  border: 1px solid #dfe1e6;
+  border-radius: 7px;
+  box-shadow: 0 5px 16px rgb(23 27 38 / 14%);
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.edit-comment-composer {
+  position: absolute;
+  top: 24px;
+  width: min(300px, calc(100vw - 56px));
+  padding: 14px;
+  background: #fff;
+  border: 1px solid rgb(22 24 29 / 10%);
+  border-radius: 12px;
+  box-shadow: 0 14px 42px rgb(23 27 38 / 22%);
+}
+
+.comment-edit-anchor[data-side="right"] .edit-comment-composer {
+  left: 22px;
+}
+
+.comment-edit-anchor[data-side="left"] .edit-comment-composer {
+  right: 22px;
+}
+
+.edit-comment-composer label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.edit-comment-composer textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: 9px 10px;
+  resize: vertical;
+  color: var(--ink);
+  background: #f7f7f9;
+  border: 1px solid #dfe1e6;
+  border-radius: 8px;
+  outline: none;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.edit-comment-composer textarea:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgb(99 102 241 / 14%);
+}
+
 .pending-comment {
   position: fixed;
   z-index: 41;

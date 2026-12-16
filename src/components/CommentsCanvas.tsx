@@ -131,6 +131,7 @@ export function CommentsCanvas() {
         <div
           className="canvas-document"
           data-panning={isPanning || undefined}
+          data-testid="artwork"
           onPointerCancel={handlePanEnd}
           onPointerDown={handlePanStart}
           onPointerMove={handlePanMove}
