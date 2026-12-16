@@ -1,6 +1,12 @@
-import { useSelf } from "@liveblocks/react";
-import { CommentPin, FloatingComposer } from "@liveblocks/react-ui";
-import { RefObject, useCallback, useEffect, useState } from "react";
+import { useCreateThread, useSelf } from "@liveblocks/react/suspense";
+import { CommentPin } from "@liveblocks/react-ui";
+import {
+  FormEvent,
+  RefObject,
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
 import { getImageAnchor, getThreadSide, ImageAnchor } from "../canvas";
 import { useMaxZIndex } from "../hooks";
 
@@ -112,29 +118,69 @@ function ThreadComposer({
   creatorId: string;
   onSubmit: () => void;
 }) {
+  const createThread = useCreateThread();
   const maxZIndex = useMaxZIndex();
+  const [comment, setComment] = useState("");
+  const side = getThreadSide(anchor.x);
 
-  return (
-    <FloatingComposer
-      defaultOpen
-      metadata={{
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const text = comment.trim();
+    if (!text) {
+      return;
+    }
+
+    createThread({
+      body: {
+        version: 1,
+        content: [
+          {
+            type: "paragraph",
+            children: [{ text }],
+          },
+        ],
+      },
+      metadata: {
         x: anchor.x,
         y: anchor.y,
         zIndex: maxZIndex + 1,
-      }}
-      onComposerSubmit={onSubmit}
-      side={getThreadSide(anchor.x)}
-      sideOffset={10}
+      },
+    });
+    onSubmit();
+  };
+
+  return (
+    <div
+      className="pending-comment"
+      data-side={side}
+      onPointerDown={(event) => event.stopPropagation()}
+      style={{ left: anchor.clientX, top: anchor.clientY }}
     >
       <CommentPin
         className="pending-comment-anchor"
         corner="top-left"
-        style={{
-          left: anchor.clientX,
-          top: anchor.clientY,
-        }}
         userId={creatorId}
       />
-    </FloatingComposer>
+      <form className="new-comment-composer" onSubmit={handleSubmit}>
+        <label htmlFor="new-comment">New comment</label>
+        <textarea
+          autoFocus
+          id="new-comment"
+          onChange={(event) => setComment(event.target.value)}
+          placeholder="Write a comment…"
+          rows={3}
+          value={comment}
+        />
+        <div className="new-comment-actions">
+          <button onClick={onSubmit} type="button">
+            Cancel
+          </button>
+          <button disabled={!comment.trim()} type="submit">
+            Post comment
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }
