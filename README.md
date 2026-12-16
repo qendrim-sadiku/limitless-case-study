@@ -122,6 +122,21 @@ The end-to-end suite requires `.env.local` and network access to Liveblocks.
 Failure traces, screenshots, and videos are retained under ignored test-output
 directories.
 
+### Edit/delete regression found by Playwright
+
+The first edit implementation relied on Liveblocks UI permission state and
+optimistic client updates. It could look edited locally even though the server
+still contained the old text. A later version placed custom Edit/Delete controls
+outside the floating thread; the controls overlapped the card and the popover
+could close before their actions completed. Playwright caught both failures by
+waiting for the actual PATCH/DELETE responses and checking a second browser page.
+
+The final implementation keeps compact controls and the edit form inside the
+person's comment card. Mutations go through `/api/comments`, which validates the
+room and comment owner, keeps the secret key server-side, and briefly retries
+newly created threads while Liveblocks becomes consistent. Tests verify the
+persisted edit and realtime deletion in both clients.
+
 ## Architecture and decisions
 
 ### Coordinate model
@@ -182,6 +197,8 @@ optimistically created thread has not yet reached the Liveblocks REST API.
 - Image and comment-operation failures use accessible `role="alert"` messages.
 - Empty comments cannot be submitted; failed edits remain open with an inline
   message so the user's text is not lost.
+- Long comments are clamped to three lines with accessible Show more/Show less
+  controls.
 
 ## Project structure
 
