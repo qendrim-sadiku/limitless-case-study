@@ -239,16 +239,26 @@ test("edits and deletes a comment across clients", async ({
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const editor = page.getByRole("textbox", { name: "Edit comment" });
   await editor.fill("Updated wording");
+  await page.route("**/api/comments", async (route) => {
+    if (route.request().method() !== "PATCH") {
+      await route.continue();
+      return;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await route.continue();
+  });
   const editResponse = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/comments") &&
       response.request().method() === "PATCH"
   );
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Updated wording", { exact: true })).toBeVisible({
+    timeout: 750,
+  });
   await expect((await editResponse).status()).toBe(200);
-  await expect(
-    page.getByText("Updated wording", { exact: true })
-  ).toBeVisible();
+  await page.unroute("**/api/comments");
 
   const secondPage = await browser.newPage();
   await openReview(secondPage, url);
