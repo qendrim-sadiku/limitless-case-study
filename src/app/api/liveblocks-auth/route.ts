@@ -17,10 +17,7 @@ export async function POST(request: NextRequest) {
   const liveblocks = new Liveblocks({ secret });
   const { room } = (await request.json()) as { room?: unknown };
 
-  if (
-    typeof room !== "string" ||
-    !room.startsWith("limitless:case-study:")
-  ) {
+  if (typeof room !== "string" || !room.startsWith("limitless:case-study:")) {
     return new NextResponse("Invalid room", { status: 403 });
   }
 

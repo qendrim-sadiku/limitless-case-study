@@ -1,12 +1,6 @@
 import { useCreateThread, useSelf } from "@liveblocks/react/suspense";
 import { CommentPin } from "@liveblocks/react-ui";
-import {
-  FormEvent,
-  RefObject,
-  useCallback,
-  useEffect,
-  useState,
-} from "react";
+import { FormEvent, RefObject, useCallback, useEffect, useState } from "react";
 import { getImageAnchor, getThreadSide, ImageAnchor } from "../canvas";
 import { useMaxZIndex } from "../hooks";
 
