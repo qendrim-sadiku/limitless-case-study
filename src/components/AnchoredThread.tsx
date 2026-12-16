@@ -30,12 +30,31 @@ const ReviewCommentActionsContext = createContext<{
 
 function ReviewComment(props: CommentProps) {
   const actions = useContext(ReviewCommentActionsContext);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const text = getCommentText(props.comment.body);
+  const isLong = text.length > 160;
 
   return (
     <Comment
       {...props}
+      className={`${props.className || ""} review-comment ${isExpanded ? "is-expanded" : ""}`}
       additionalContent={
-        props.comment.id === actions.commentId ? actions.content : null
+        <>
+          {isLong ? (
+            <button
+              className="show-more-button"
+              onPointerDown={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setIsExpanded((expanded) => !expanded);
+              }}
+              type="button"
+            >
+              {isExpanded ? "Show less" : "Show more"}
+            </button>
+          ) : null}
+          {props.comment.id === actions.commentId ? actions.content : null}
+        </>
       }
       showActions={false}
       showReactions={false}
@@ -51,6 +70,7 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const firstComment = thread.comments[0];
   const [editText, setEditText] = useState(() =>
@@ -113,11 +133,7 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
   };
 
   const handleDelete = async () => {
-    if (
-      isDeleting ||
-      !firstComment ||
-      !window.confirm("Delete this comment permanently?")
-    ) {
+    if (isDeleting || !firstComment) {
       return;
     }
 
@@ -149,11 +165,13 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
       setIsEditing(true);
     } finally {
       setIsDeleting(false);
+      setIsConfirmingDelete(false);
     }
   };
 
   const startEditing = () => {
     setActionError(null);
+    setIsConfirmingDelete(false);
     setIsEditing(true);
   };
 
@@ -200,6 +218,39 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
           </button>
         </div>
       </form>
+    ) : isConfirmingDelete ? (
+      <div
+        aria-label="Confirm comment deletion"
+        className="delete-confirmation"
+        role="alertdialog"
+      >
+        <span>Delete this comment?</span>
+        <div>
+          <button
+            disabled={isDeleting}
+            onPointerDown={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              setIsConfirmingDelete(false);
+            }}
+            type="button"
+          >
+            Cancel
+          </button>
+          <button
+            className="delete-comment-button"
+            disabled={isDeleting}
+            onPointerDown={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              void handleDelete();
+            }}
+            type="button"
+          >
+            {isDeleting ? "Deleting…" : "Yes, delete"}
+          </button>
+        </div>
+      </div>
     ) : (
       <div className="review-comment-actions">
         <button
@@ -218,7 +269,7 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
           onPointerDown={(event) => {
             event.preventDefault();
             event.stopPropagation();
-            void handleDelete();
+            setIsConfirmingDelete(true);
           }}
           type="button"
         >
