@@ -99,11 +99,18 @@ body {
   left: 50%;
   width: min(72vw, 960px);
   aspect-ratio: 3 / 2;
-  transform: translate(-50%, -50%);
+  transform-origin: center;
   border-radius: 18px;
+  cursor: grab;
+  touch-action: none;
+  will-change: transform;
   box-shadow:
     0 2px 5px rgb(23 27 38 / 8%),
     0 24px 64px rgb(23 27 38 / 18%);
+}
+
+.canvas-document[data-panning] {
+  cursor: grabbing;
 }
 
 .canvas-image {
@@ -123,6 +130,56 @@ body {
 
 .comments-layer > * {
   pointer-events: auto;
+}
+
+.canvas-controls {
+  position: absolute;
+  z-index: 20;
+  bottom: 20px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  transform: translateX(-50%);
+  background: rgb(255 255 255 / 94%);
+  border: 1px solid rgb(22 24 29 / 10%);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgb(23 27 38 / 14%);
+  backdrop-filter: blur(12px);
+}
+
+.canvas-controls button {
+  min-width: 36px;
+  height: 34px;
+  padding: 0 10px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 19px;
+}
+
+.canvas-controls button:hover:not(:disabled) {
+  background: #f0f1f4;
+}
+
+.canvas-controls button:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 1px;
+}
+
+.canvas-controls button:disabled {
+  color: #b2b6c0;
+  cursor: not-allowed;
+}
+
+.canvas-controls .zoom-value {
+  min-width: 62px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .loading,
@@ -189,5 +246,9 @@ body {
 
   .canvas-document {
     width: 88vw;
+  }
+
+  .canvas-controls {
+    bottom: 14px;
   }
 }
