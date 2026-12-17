@@ -115,7 +115,9 @@ test("loads a responsive collaborative workspace", async ({ page }) => {
     );
   expect(commentAccent).not.toBe("");
   expect(commentAccent).toBe(pinAccent);
-  await expect(page.getByText("Charlie Layne", { exact: true })).toBeVisible();
+  await expect(
+    page.locator(".lb-comment-author", { hasText: "Charlie Layne" })
+  ).toBeVisible();
   expect(
     await page
       .locator(".lb-comment-content")
@@ -353,7 +355,7 @@ test("synchronizes new comments between two tabs", async ({
 }) => {
   const url = await openReview(page);
   const secondPage = await browser.newPage();
-  await openReview(secondPage, url);
+  await openReview(secondPage, `${url}&user=1`);
   await expect(secondPage.getByTestId("comment-anchor")).toHaveCount(0);
 
   await createComment(page, { text: "Realtime feedback", x: 0.55, y: 0.6 });
@@ -363,6 +365,22 @@ test("synchronizes new comments between two tabs", async ({
   await secondPage.getByTestId("comment-anchor").click();
   await expect(
     secondPage.getByText("Realtime feedback", { exact: true })
+  ).toBeVisible();
+  await expect(
+    secondPage.locator(".lb-comment-author", { hasText: "Charlie Layne" })
+  ).toBeVisible();
+
+  await createComment(secondPage, {
+    text: "Feedback from a second reviewer",
+    x: 0.3,
+    y: 0.3,
+  });
+  await expect(page.getByTestId("comment-anchor")).toHaveCount(2, {
+    timeout: 15_000,
+  });
+  await page.getByTestId("comment-anchor").nth(1).click();
+  await expect(
+    page.locator(".lb-comment-author", { hasText: "Mislav Abha" })
   ).toBeVisible();
   await secondPage.close();
 });

@@ -15,15 +15,21 @@ export async function POST(request: NextRequest) {
   }
 
   const liveblocks = new Liveblocks({ secret });
-  const { room } = (await request.json()) as { room?: unknown };
+  const { room, user } = (await request.json()) as {
+    room?: unknown;
+    user?: unknown;
+  };
 
   if (typeof room !== "string" || !room.startsWith("limitless:case-study:")) {
     return new NextResponse("Invalid room", { status: 403 });
   }
 
-  // Demo authentication uses a stable identity so reconnects and duplicate
-  // development requests cannot switch the current user mid-session.
-  const userIndex = 0;
+  const requestedUserIndex =
+    typeof user === "string" && user.trim() !== "" ? Number(user) : 0;
+  const userIndex =
+    Number.isInteger(requestedUserIndex) && NAMES[requestedUserIndex]
+      ? requestedUserIndex
+      : 0;
 
   // Create a session for the current user (access token auth)
   const session = liveblocks.prepareSession(`user-${userIndex}`, {
@@ -38,5 +44,12 @@ export async function POST(request: NextRequest) {
 
   // Authorize the user and return the result
   const { status, body } = await session.authorize();
-  return new NextResponse(body, { status });
+  const response = new NextResponse(body, { status });
+  response.cookies.set("limitless-demo-user", `user-${userIndex}`, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+  });
+  return response;
 }

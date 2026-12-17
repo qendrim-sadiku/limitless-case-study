@@ -1,8 +1,6 @@
 import { Liveblocks } from "@liveblocks/node";
 import { NextRequest, NextResponse } from "next/server";
 
-const DEMO_USER_ID = "user-0";
-
 type CommentIdentifiers = {
   commentId: string;
   roomId: string;
@@ -29,7 +27,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
-    if (!(await isOwnedComment(liveblocks, identifiers))) {
+    if (!(await isOwnedComment(liveblocks, identifiers, getUserId(request)))) {
       return new NextResponse("Comment not found", { status: 404 });
     }
 
@@ -69,7 +67,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
-    if (!(await isOwnedComment(liveblocks, identifiers))) {
+    if (!(await isOwnedComment(liveblocks, identifiers, getUserId(request)))) {
       return new NextResponse("Comment not found", { status: 404 });
     }
 
@@ -107,11 +105,17 @@ function getCommentIdentifiers(
 
 async function isOwnedComment(
   liveblocks: Liveblocks,
-  { commentId, roomId, threadId }: CommentIdentifiers
+  { commentId, roomId, threadId }: CommentIdentifiers,
+  userId: string
 ) {
   const thread = await getThreadWithRetry(liveblocks, roomId, threadId);
   const comment = thread.comments.find((item) => item.id === commentId);
-  return comment?.userId === DEMO_USER_ID;
+  return comment?.userId === userId;
+}
+
+function getUserId(request: NextRequest) {
+  const userId = request.cookies.get("limitless-demo-user")?.value;
+  return userId && /^user-\d+$/.test(userId) ? userId : "user-0";
 }
 
 async function getThreadWithRetry(

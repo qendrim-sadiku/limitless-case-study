@@ -6,7 +6,20 @@ import { PropsWithChildren, Suspense } from "react";
 export function Providers({ children }: PropsWithChildren) {
   return (
     <LiveblocksProvider
-      authEndpoint="/api/liveblocks-auth"
+      authEndpoint={async (room) => {
+        const user = new URLSearchParams(window.location.search).get("user");
+        const response = await fetch("/api/liveblocks-auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ room, user }),
+        });
+
+        if (!response.ok) {
+          throw new Error("Liveblocks authentication failed");
+        }
+
+        return response.json();
+      }}
       // Get users' info from their ID
       resolveUsers={async ({ userIds }) => {
         const searchParams = new URLSearchParams(

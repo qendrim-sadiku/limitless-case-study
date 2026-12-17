@@ -1,5 +1,6 @@
 import {
   useErrorListener,
+  useSelf,
   useStatus,
   useThreads,
 } from "@liveblocks/react/suspense";
@@ -16,6 +17,7 @@ import { ImageOff, Minus, Plus, RotateCcw, X } from "lucide-react";
 import { AnchoredThread } from "./AnchoredThread";
 import { PlaceThreadButton } from "./PlaceThreadButton";
 import { projectImageAnchor } from "../canvas";
+import { NAMES } from "../database";
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 2.5;
@@ -168,6 +170,7 @@ export function CommentsCanvas() {
         </div>
         <div className="canvas-header-actions">
           <p className="canvas-hint">Place feedback directly on the artwork</p>
+          <DemoUserSwitcher />
           <ConnectionStatus status={connectionStatus} />
         </div>
       </header>
@@ -275,6 +278,32 @@ export function CommentsCanvas() {
         ) : null}
       </div>
     </div>
+  );
+}
+
+function DemoUserSwitcher() {
+  const currentUserId = useSelf((me) => me.id);
+  const currentUserIndex = Number(currentUserId.replace("user-", ""));
+
+  return (
+    <label className="demo-user-switcher">
+      <span>Reviewing as</span>
+      <select
+        aria-label="Demo reviewer"
+        onChange={(event) => {
+          const params = new URLSearchParams(window.location.search);
+          params.set("user", event.target.value);
+          window.location.search = params.toString();
+        }}
+        value={Number.isInteger(currentUserIndex) ? currentUserIndex : 0}
+      >
+        {NAMES.map((name, index) => (
+          <option key={name} value={index}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

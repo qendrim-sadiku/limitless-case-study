@@ -98,6 +98,32 @@ body {
   gap: 14px;
 }
 
+.demo-user-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.demo-user-switcher select {
+  max-width: 132px;
+  height: 30px;
+  padding: 0 25px 0 10px;
+  color: #343946;
+  background: #fff;
+  border: 1px solid #e1e4ea;
+  border-radius: 999px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.demo-user-switcher select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .connection-status {
   height: 30px;
   padding: 0 10px;
@@ -963,6 +989,21 @@ body {
 
   .canvas-hint {
     display: none;
+  }
+
+  .demo-user-switcher span {
+    display: none;
+  }
+
+  .demo-user-switcher select {
+    max-width: 104px;
+  }
+
+  .connection-status {
+    width: 30px;
+    padding: 0;
+    justify-content: center;
+    font-size: 0;
   }
 
   .canvas-document {
