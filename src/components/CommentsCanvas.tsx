@@ -69,6 +69,8 @@ export function CommentsCanvas() {
   const placement = useCommentPlacement();
   const viewRef = useRef(view);
   const pointerSession = useRef<PointerSession | null>(null);
+  const pendingPan = useRef<Point | null>(null);
+  const panFrame = useRef<number | null>(null);
   const openThreadIds = useRef(new Set<string>());
   const pendingCursor = useRef<PresenceCursor>(null);
   const cursorFrame = useRef<number | null>(null);
@@ -203,6 +205,9 @@ export function CommentsCanvas() {
       if (cursorFrame.current !== null) {
         window.cancelAnimationFrame(cursorFrame.current);
       }
+      if (panFrame.current !== null) {
+        window.cancelAnimationFrame(panFrame.current);
+      }
       updateMyPresence({ cursor: null });
     };
   }, [updateMyPresence]);
@@ -238,6 +243,17 @@ export function CommentsCanvas() {
     []
   );
 
+  const flushPan = useCallback(() => {
+    if (panFrame.current !== null) {
+      window.cancelAnimationFrame(panFrame.current);
+      panFrame.current = null;
+    }
+    if (pendingPan.current) {
+      setPan(pendingPan.current);
+      pendingPan.current = null;
+    }
+  }, [setPan]);
+
   const handlePointerMove = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
       const session = pointerSession.current;
@@ -255,12 +271,17 @@ export function CommentsCanvas() {
         setIsPanning(true);
       }
 
-      setPan({
+      // Coalesce pointer moves into one state update per animation frame so
+      // panning stays smooth even with many pins to reposition.
+      pendingPan.current = {
         x: session.startPan.x + current.x - session.start.x,
         y: session.startPan.y + current.y - session.start.y,
-      });
+      };
+      if (panFrame.current === null) {
+        panFrame.current = window.requestAnimationFrame(flushPan);
+      }
     },
-    [setPan]
+    [flushPan]
   );
 
   const endPointerSession = useCallback(
@@ -271,13 +292,14 @@ export function CommentsCanvas() {
       }
 
       pointerSession.current = null;
+      flushPan();
       setIsPanning(false);
       if (event.currentTarget.hasPointerCapture(event.pointerId)) {
         event.currentTarget.releasePointerCapture(event.pointerId);
       }
       return session;
     },
-    []
+    [flushPan]
   );
 
   const { placeAt } = placement;

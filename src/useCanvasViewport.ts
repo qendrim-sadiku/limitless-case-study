@@ -10,6 +10,7 @@ import { clampPan, Point, zoomAroundPoint } from "./canvas";
 export const MIN_ZOOM = 0.5;
 export const MAX_ZOOM = 2.5;
 const VIEWPORT_STORAGE_PREFIX = "limitless:canvas-viewport:";
+const SAVE_DELAY_MS = 150;
 
 export type CanvasLayout = {
   imageHeight: number;
@@ -37,7 +38,8 @@ export function clampZoom(zoom: number) {
  *
  * - Every update goes through `constrain`, so zoom stays within its limits and
  *   the image can never be dragged completely out of view.
- * - Zooming keeps a focus point (viewport centre or cursor) fixed on screen.
+ * - Button zoom keeps the image centre fixed; wheel/pinch zoom keeps the
+ *   point under the cursor fixed.
  * - The view is saved per room in localStorage and restored on reload.
  */
 export function useCanvasViewport(roomId: string, layout: CanvasLayout | null) {
@@ -77,19 +79,31 @@ export function useCanvasViewport(roomId: string, layout: CanvasLayout | null) {
     setRestoredRoomId(roomId);
   }, [constrain, roomId]);
 
+  // Saving is debounced: writing localStorage on every pointer move while
+  // panning is synchronous main-thread work. A pending save is flushed when
+  // the page is hidden, so a reload still restores the latest view.
   useEffect(() => {
     if (restoredRoomId !== roomId) {
       return;
     }
 
-    try {
-      window.localStorage.setItem(
-        `${VIEWPORT_STORAGE_PREFIX}${roomId}`,
-        JSON.stringify({ pan: view.pan, zoom: view.zoom })
-      );
-    } catch {
-      // A blocked or full local store should not stop the canvas from working.
-    }
+    const save = () => {
+      try {
+        window.localStorage.setItem(
+          `${VIEWPORT_STORAGE_PREFIX}${roomId}`,
+          JSON.stringify({ pan: view.pan, zoom: view.zoom })
+        );
+      } catch {
+        // A blocked or full local store should not stop the canvas from working.
+      }
+    };
+
+    const timeout = window.setTimeout(save, SAVE_DELAY_MS);
+    window.addEventListener("pagehide", save);
+    return () => {
+      window.clearTimeout(timeout);
+      window.removeEventListener("pagehide", save);
+    };
   }, [restoredRoomId, roomId, view]);
 
   // Re-apply the pan limits when the window or image size changes.
@@ -109,14 +123,24 @@ export function useCanvasViewport(roomId: string, layout: CanvasLayout | null) {
     [constrain]
   );
 
-  /** `focus` is measured from the viewport centre; omit it to zoom there. */
+  /**
+   * Changes the zoom while keeping one point fixed on screen.
+   * `focus` is measured from the viewport centre (the cursor for wheel and
+   * pinch zoom). Without it the image zooms around its own centre, so the
+   * zoom buttons never shift the artwork sideways.
+   */
   const zoomTo = useCallback(
-    (getNextZoom: (zoom: number) => number, focus: Point = { x: 0, y: 0 }) => {
+    (getNextZoom: (zoom: number) => number, focus?: Point) => {
       setView((current) => {
         const zoom = clampZoom(getNextZoom(current.zoom));
         return constrain({
           zoom,
-          pan: zoomAroundPoint(current.pan, current.zoom, zoom, focus),
+          pan: zoomAroundPoint(
+            current.pan,
+            current.zoom,
+            zoom,
+            focus ?? current.pan
+          ),
         });
       });
     },
