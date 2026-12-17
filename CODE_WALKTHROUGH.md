@@ -201,6 +201,12 @@ The suite now checks placement cancellation, empty input, side flipping, zoom
 limits, pan/reset, anchor geometry, mobile bounds, long text, edit/delete, and
 two-page realtime creation and cursor Presence by two named reviewers.
 
+The first cursor test still missed a real usage detail because every Playwright page
+had its own virtual mouse. Manual testing with three browser windows and one physical
+mouse showed that leaving one window cleared its cursor, so only the last reviewer
+remained visible. The final regression switches through three browser windows and
+requires both remote reviewers to remain visible until they disconnect.
+
 Manual review caught the visual issues that assertions alone do not judge well:
 cramped spacing, cards colliding with avatars, inconsistent action states, text
 using too little width, and avatars becoming pixelated during zoom.

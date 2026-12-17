@@ -246,19 +246,32 @@ RESPONSE.md                        Part A product-thinking response
 
 ## AI usage
 
-I used **OpenAI Codex** to inspect the starter, discuss the architecture, help write
-and refine the React/TypeScript/CSS, and create Vitest and Playwright tests. I
-reviewed the changes and verified them with type checking, formatting, unit tests,
-browser tests, and manual desktop/mobile checks.
+I used **OpenAI Codex** to inspect the starter, discuss architecture, help write and
+refine the React/TypeScript/CSS, and create Vitest and Playwright tests. I reviewed
+the output rather than treating a passing check or an AI claim as proof that the
+feature was finished.
 
-One thing the AI initially got wrong was keeping an edit only in local UI state:
-the card looked updated, but another browser still received the old Liveblocks
-text. Playwright exposed this, so I changed edit/delete to use an ownership-checked
-server endpoint and kept optimistic UI only for immediate feedback. I also manually
-corrected the mobile card placement, spacing, and long-text behavior. I rejected
-another attempted fix that hid every other pin while a card was open because it
-removed useful review context; the final version keeps every pin visible and layers
-an open card above only the pins it overlaps.
+The most important automated finding came from Playwright before I found it
+manually: an edit looked correct in the current card, but a second browser still
+received the old Liveblocks text. I moved edit/delete through an ownership-checked
+server endpoint and kept optimistic UI only for immediate feedback. Playwright now
+waits for the server response and verifies the persisted result in another client.
+
+Manual review caught several things the AI-assisted implementation had described
+as fixed but that were still wrong in normal use:
+
+- Mobile cards could leave the viewport, collide with their pin, waste text width,
+  or use cramped and inconsistent action states.
+- Hiding every other pin solved an overlap mechanically but removed useful review
+  context, so I kept all pins visible and placed only an overlapping pin below the
+  open card.
+- The first live-cursor test used separate virtual mice and passed, but a real
+  three-window test with one physical mouse showed only the last cursor. I kept
+  each connected reviewer’s last canvas position and added a regression test that
+  switches between three browser windows.
+
+I verified the final result with type checking, formatting, unit tests, browser
+tests, production builds, and manual desktop/mobile review.
 
 ## Attribution
 

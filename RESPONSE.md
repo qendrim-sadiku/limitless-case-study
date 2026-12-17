@@ -67,6 +67,15 @@ I would also speak with people who already see the problem from different sides:
 - a few users, or anonymized session recordings where allowed, to see whether
   suggestions are missed, distrusted, or deliberately ignored.
 
+I would also look at comparable products, not to copy them, but to understand
+patterns that users already recognize and the tradeoffs other teams have made. For
+this case study, the reference to Figma reminded me of its named live cursors: they
+make it obvious who is present and where they are looking. Live cursors were not a
+required feature, but I added them as a small example of applying that research
+habit to Part B. I would approach the AI-suggestion problem in the same way by
+reviewing how content-quality and approval tools handle unresolved suggestions,
+then validating whether those patterns fit this product and its users.
+
 Before building a hard gate, I would test a lighter version: show a submission
 summary saying, for example, “3 AI suggestions still need a response,” with a
 button that takes the user to the first one. That would tell us whether visibility
