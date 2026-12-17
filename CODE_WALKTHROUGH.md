@@ -1,14 +1,13 @@
 # Code walkthrough
 
-These are the notes I'd use in a live walkthrough. They explain why I made the
-main decisions, not only where the code lives.
+These are my notes for the live walkthrough. I wrote them so I can explain the
+decisions in my own words instead of only pointing at files.
 
-## The project in one minute
+## The short version
 
-This is a collaborative image-review canvas. A reviewer clicks a point on the
-image and attaches a Liveblocks comment there. I save that position as a percentage
-of the image instead of a screen pixel. That is why the pin stays attached when the
-screen changes or someone pans and zooms.
+This is a collaborative image-review canvas. When someone clicks the image, I save
+that point as a percentage of the image rather than a screen pixel. That one choice
+is what keeps a pin attached when the screen size, pan, or zoom changes.
 
 Liveblocks owns the shared comments and realtime updates. React handles personal
 interface details such as zoom, pan, the open editor, and delete confirmation.
@@ -87,9 +86,8 @@ which avoids covering its own avatar.
 
 ## State management
 
-The shared state is deliberately small. Liveblocks stores threads, comments,
-authors, and anchor metadata because every connected reviewer must see those
-values. React state stores short-lived UI details that do not need synchronization:
+I only put data in Liveblocks when another reviewer needs to see it: threads,
+comments, authors, and anchor metadata. React keeps the temporary UI state:
 
 - canvas `zoom` and `pan`;
 - whether a comment is being placed;
@@ -97,9 +95,9 @@ values. React state stores short-lived UI details that do not need synchronizati
 - draft text and optimistic edited text;
 - loading and operation errors.
 
-This avoids duplicating Liveblocks data in another global store. `useThreads`
-causes the canvas to update when shared data changes, while `useMaxZIndex` derives
-which thread should appear on top.
+That keeps me from copying Liveblocks data into a second global store.
+`useThreads` updates the canvas when shared data changes, while `useMaxZIndex`
+only works out which open thread belongs on top.
 
 Pan and zoom are saved under the Liveblocks room ID. That keeps the view personal
 to this browser and prevents one review's position from leaking into another. A
@@ -110,13 +108,11 @@ that centered view as the new preference.
 
 ### Why I added them
 
-The task didn't require live cursors, but it did point to Figma. That reminded me
-how useful named cursors are: without opening a menu, I can see who is present and
-what they're looking at. Part A asks how I'd learn while a customer is unavailable,
-and my answer is partly to study comparable products and understand why a familiar
-pattern works. I wanted the app to show that thinking in practice. I added cursors
-only after the required features were working, and adapted the idea instead of
-trying to copy Figma's whole collaboration model.
+The task didn't require live cursors, but the Figma comparison made them an obvious
+idea to investigate. They show who is present and what they are looking at without
+adding another panel. This also puts my Part A answer into practice: look at a
+comparable product, understand why a pattern works, and adapt only the part that
+fits. I added cursors after the required features were stable.
 
 ### How they work
 
@@ -230,7 +226,7 @@ Manual review caught the visual issues that assertions alone do not judge well:
 cramped spacing, cards colliding with avatars, inconsistent action states, text
 using too little width, and avatars becoming pixelated during zoom.
 
-## Questions I should be ready to answer
+## Questions I expect in the walkthrough
 
 **Why normalized coordinates?** They describe a point on the image independently
 of screen size. Pixel coordinates would break after resize, zoom, or pan.

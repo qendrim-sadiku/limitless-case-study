@@ -1,11 +1,11 @@
 # Part A: Product Thinking
 
-## 1. Questions I'd ask first
+## 1. Questions I'd ask
 
-I wouldn't jump straight to a hard block. “Make everyone respond to everything”
-is already a solution, and I first want to be sure we're solving the right problem.
-Are skipped suggestions actually causing extra review rounds, or is that only true
-for a few important suggestion types?
+I wouldn't start by building the hard block. “Make everyone respond to everything”
+is already one possible solution, but I first want to know where the real problem
+is. Are ignored suggestions causing extra review rounds across the product, or is
+it mostly a few high-risk suggestion types?
 
 I'd start with these questions:
 
@@ -36,10 +36,10 @@ The main point I'd challenge is the word “all.” A severity threshold, a work
 setting, or a strong warning might solve most of the problem without forcing users
 through unnecessary steps.
 
-## 2. What I'd do while the customer is away
+## 2. How I'd learn more while the customer is away
 
-I wouldn't spend the week waiting. I'd use it to narrow the unknowns, while being
-honest about the questions only the customer can answer.
+I wouldn't wait a week for the customer to return. There is enough product data
+and internal knowledge to test the main assumptions first.
 
 First I'd look at the last 60–90 days of data. I'd compare submissions with
 unanswered suggestions against submissions where suggestions were handled. The
@@ -61,15 +61,14 @@ I'd also talk to the people already close to the problem:
 - a few users, or anonymized session recordings where allowed, to see whether
   suggestions are missed, distrusted, or deliberately ignored.
 
-### A concrete example from Part B
+### How I used that approach in Part B
 
-I'd also look at comparable products. The goal isn't to copy them; it's to see
-which patterns users already understand and why they work. I used that approach in
-this case study instead of only writing about it. The brief mentioned Figma, which
-reminded me of its named live cursors. They answer two questions immediately: who
-else is here, and where are they looking? Live cursors weren't required, but I
-added them after the core work as a small example of learning from an existing
-product and adapting the idea to this task.
+I'd also look at comparable products, not to copy them, but to understand patterns
+users already know. I used that approach in Part B. The Figma comparison reminded
+me of named live cursors: they show who else is present and where they are looking.
+That feature wasn't required, but after the core work was stable I added a small
+version using Liveblocks Presence. It is a practical example of the research
+approach I would use while the customer is away.
 
 For the AI-suggestion feature, I'd do the same thing with content-quality and
 approval tools. I'd study how they handle unresolved suggestions, then check
@@ -100,10 +99,10 @@ that the suggestions were considered.
 The goal is to reduce avoidable review rounds and create a useful audit trail
 without treating stale or irrelevant suggestions as blockers.
 
-### Assumptions for the first version
+### Assumptions for a first version
 
-These assumptions need product confirmation, but they make the ticket concrete
-enough to discuss and estimate:
+I would mark these clearly in the ticket so engineering can estimate the work
+without mistaking them for confirmed decisions:
 
 - The feature is enabled per workspace behind a flag.
 - Only suggestions for the current content version can block submission.
@@ -185,7 +184,7 @@ audit export interface.
 
 ### Rollout
 
-I would test this internally first, then enable it for a small opted-in customer
-group. Before a wider release, I would review both sides of the result: whether it
-reduced avoidable review rounds and whether it made submission slower or caused
-users to abandon the flow.
+I would test this internally, then turn it on for a small opted-in customer group.
+Before a wider release, I would check both sides of the result: did it reduce
+avoidable review rounds, and did it make submission slower or cause people to give
+up?

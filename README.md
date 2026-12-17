@@ -1,15 +1,15 @@
 # Image Commenting Case Study
 
-I built this as a small collaborative image-review workspace using Next.js,
-React, Liveblocks, and TypeScript. A reviewer can pin feedback to an exact point,
-pan and zoom without losing that anchor, see other people working in real time,
-and edit their own comments.
+This is my take on the image-commenting task: a small review workspace built with
+Next.js, React, Liveblocks, and TypeScript. You can leave feedback on an exact
+point, move around the artwork without losing that point, and see another
+reviewer working at the same time.
 
 The optional product-thinking exercise is complete in [RESPONSE.md](RESPONSE.md).
 For a plain-language explanation of the implementation, see
 [CODE_WALKTHROUGH.md](CODE_WALKTHROUGH.md).
 
-## Features
+## What it does
 
 - Add a comment by choosing a point directly on the artwork.
 - Store anchors as normalized image coordinates so they remain correct across
@@ -132,23 +132,18 @@ The end-to-end suite requires `.env.local` and network access to Liveblocks.
 Failure traces, screenshots, and videos are retained under ignored test-output
 directories.
 
-### Edit/delete regression found by Playwright
+### A bug Playwright caught
 
-The first edit implementation relied on Liveblocks UI permission state and
-optimistic client updates. It could look edited locally even though the server
-still contained the old text. A later version placed custom Edit/Delete controls
-outside the floating thread; the controls overlapped the card and the popover
-could close before their actions completed. Playwright caught both failures by
-waiting for the actual PATCH/DELETE responses and checking a second browser page.
+My first edit implementation looked right in the open card, but the changed text
+wasn't always saved in Liveblocks. Playwright found it by opening a second page,
+where the old text was still visible. It also caught a later version where the
+floating card could close before Edit or Delete finished.
 
-The final implementation keeps compact controls and the edit form inside the
-person's comment card. Mutations go through `/api/comments`, which validates the
-room and comment owner, keeps the secret key server-side, and briefly retries
-newly created threads while Liveblocks becomes consistent. Tests verify the
-persisted edit and realtime deletion in both clients. Saved text is rendered
-optimistically in the open card, then reconciled with Liveblocks; a failed PATCH
-restores the editor and reports the error. Playwright deliberately delays the
-PATCH response to verify that the user sees the new text immediately.
+I fixed that by keeping the controls inside the card and sending both operations
+through `/api/comments`. The route checks the room and owner and keeps the secret
+key on the server. The edit still appears immediately, but the test now waits for
+the request and checks the result in another client. If saving fails, the editor
+reopens with the user's text instead of pretending the change worked.
 
 ## Architecture and decisions
 
@@ -189,16 +184,14 @@ with the application's signed-in account and authorization rules.
 
 ### Why I added live cursors
 
-This wasn't in the required feature list. I added it because the brief compared
-the app to Figma, and Figma's named cursors are a simple answer to two useful
-questions: who else is here, and where are they looking?
+Live cursors weren't required. I added them because the brief compared the app to
+Figma, and named cursors answer two useful questions without another menu: who is
+here, and where are they looking?
 
-It also gave me a chance to apply the Part A research idea instead of only writing
-about it. When a customer isn't available, I look at comparable products for
-patterns people already understand, then decide whether those patterns actually
-fit. I adapted this one to Liveblocks Presence, the demo reviewer identities, and
-image-relative coordinates. I only added it after the required commenting,
-anchoring, pan, and zoom behavior was working.
+It also connects to my Part A answer. If the customer is unavailable, one thing I
+do is look at comparable products and ask why a familiar pattern works. Here I
+adapted that idea to Liveblocks Presence and image-relative coordinates. I added
+it only after commenting, anchoring, pan, and zoom were working.
 
 ### Comment creation and editing
 
@@ -263,24 +256,23 @@ RESPONSE.md                        Part A product-thinking response
 
 ## AI usage
 
-I used **OpenAI Codex** to inspect the starter, talk through the architecture, help
-write and refine the React/TypeScript/CSS, and build the Vitest and Playwright
-tests. I didn't treat “the test passed” or “the fix is done” as the end of the
-review. Some of the most useful work happened when I checked those claims.
+I used **OpenAI Codex** throughout the case study. It helped me inspect the
+starter, work through the coordinate model, write React/TypeScript/CSS, and add
+Vitest and Playwright coverage. I reviewed the output myself and kept changing it
+when the result worked technically but did not feel right to use.
 
-### What Playwright caught first
+### The clearest thing AI got wrong
 
-The best example was comment editing. The card showed the new text, so it looked
-finished, but Playwright opened a second browser and found that Liveblocks still
-had the old value. That happened before I caught it myself. I moved edit and delete
-through an ownership-checked server endpoint, kept the fast optimistic update in
-the current card, and made the test confirm the saved result in another client.
+Codex reported comment editing as fixed because the current card showed the new
+text. It wasn't actually persisted: Playwright opened a second browser and still
+saw the old value. I moved edit and delete through an ownership-checked server
+route and changed the test to verify the saved result in another client.
 
 ### Where I had to step in
 
-The browser tests were useful, but they couldn't judge whether the interface
-actually felt right. My own review caught several changes that had been described
-as fixed but still weren't good enough:
+The tests helped with behaviour, but they could not decide whether the interface
+actually looked good. I changed several AI suggestions after checking them
+myself:
 
 - Mobile cards could leave the viewport, collide with their pin, waste text width,
   or use cramped and inconsistent action states.
@@ -292,8 +284,9 @@ as fixed but still weren't good enough:
   each connected reviewer’s last canvas position and added a regression test that
   switches between three browser windows.
 
-I finished by running type checking, formatting, unit tests, browser tests, and a
-production build, then checking the main flows myself on desktop and mobile.
+Before the final push I ran type checking, formatting, unit tests, all Playwright
+tests, and a production build. I also checked the main flows myself on desktop
+and mobile.
 
 ## Attribution
 
