@@ -29,8 +29,10 @@ pages.
    lookup functions.
 3. The auth route validates the selected demo reviewer and grants that identity
    write access only to the requested case-study room.
-4. Selecting **Comment** puts `PlaceThreadButton` into placement mode. A click is
-   accepted only when it is inside the artwork.
+4. A plain click on the artwork (pointer moved less than 4px) opens the
+   composer at that point; a longer drag pans instead. Selecting **Comment**
+   first does the same through an explicit placement mode. Either way the click
+   is accepted only when it is inside the artwork.
 5. The click is converted to normalized `x` and `y` values. Submitting the form
    creates a Liveblocks thread with those coordinates in its metadata.
 6. `CommentsCanvas` receives the shared threads and projects every saved anchor
@@ -79,6 +81,11 @@ changes. This is what keeps the same model working on mobile.
 `getThreadSide` opens a normal thread to the right. If its anchor is in the final
 30% of the image, it opens to the left instead. This keeps the card moving inward
 near the right edge rather than leaving the viewport.
+
+`getThreadPlacement` then checks the pin's position on screen. When zoomed in, a
+pin in the middle of the image can sit at the edge of the screen, so if the card
+does not fit on the preferred side but fits on the other one, it flips. Near the
+bottom of the canvas the card grows upwards (`align="end"`).
 
 Mobile uses the same idea with a few extra layout classes for pins near either
 edge. The card is kept inside the viewport and placed below the pin when necessary,
@@ -187,18 +194,23 @@ real authentication. The server-side ownership boundary would stay the same.
 - `src/app/api/comments/route.ts`: validated, ownership-checked edit and delete.
 - `src/app/api/users/*`: demo reviewer and mention lookup responses.
 - `src/database.ts`: names used by the demo reviewer directory.
-- `src/components/CommentsCanvas.tsx`: artwork, pan/zoom, connection state, layout
-  measurement, and projected thread positions.
-- `src/components/PlaceThreadButton.tsx`: placement mode, draft composer, and
-  thread creation.
+- `src/components/CommentsCanvas.tsx`: artwork, click-vs-drag handling, connection
+  state, layout measurement, and projected thread positions.
+- `src/useCanvasViewport.ts`: pan/zoom state, zooming around a point, pan limits,
+  and per-room persistence.
+- `src/components/CollaboratorCursors.tsx`: live cursors, kept separate so
+  presence updates don't re-render the canvas and threads.
+- `src/components/PlaceThreadButton.tsx`: placement state machine, draft composer,
+  and thread creation.
 - `src/components/AnchoredThread.tsx`: pin, card direction, edit/delete states,
   optimistic text, long-text behavior, and per-author colors.
-- `src/canvas.ts`: pure coordinate conversion and side-selection rules.
+- `src/canvas.ts`: pure coordinate conversion, placement, zoom, pan-limit and
+  click-detection rules.
 - `src/hooks.ts`: derives the highest thread z-index.
 - `src/user-colors.ts`: assigns the same stable palette to author UI and cursors.
 - `src/styles/globals.css`: responsive layout, transitions, and component states.
-- `src/canvas.test.ts`: unit tests for bounds, normalized anchors, projection, and
-  the 70% flip threshold.
+- `src/canvas.test.ts`: unit tests for bounds, normalized anchors, projection, the
+  flip and bottom-edge rules, zoom around a point, pan limits and click detection.
 - `e2e/canvas.spec.ts`: full browser and realtime regression coverage.
 - `public/campaign-review.svg`: the review artwork.
 

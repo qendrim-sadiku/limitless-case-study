@@ -6,9 +6,17 @@ const baseURL = externalBaseUrl || "http://127.0.0.1:3100";
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
+  // Several tests open multiple realtime clients. With too many parallel
+  // workers, Liveblocks sync latency can exceed the assertion timeouts.
+  workers: 4,
+  // Hard limits so a stuck run (for example a missing Liveblocks key, which
+  // keeps the page from ever going "Live") fails fast instead of hanging.
+  timeout: 30_000,
+  globalTimeout: 5 * 60_000,
+  expect: { timeout: 10_000 },
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
-  reporter: [["list"], ["html", { open: "never" }]],
+  reporter: [["line"], ["html", { open: "never" }]],
   use: {
     baseURL,
     screenshot: "only-on-failure",

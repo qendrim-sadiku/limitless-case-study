@@ -11,13 +11,20 @@ For a plain-language explanation of the implementation, see
 
 ## What it does
 
-- Add a comment by choosing a point directly on the artwork.
+- Add a comment by clicking a point on the artwork. A press that moves less
+  than 4px is a click; anything more is a pan, so dragging never creates a
+  comment. The **Comment** button is still there as an explicit way in.
 - Store anchors as normalized image coordinates so they remain correct across
   viewport sizes, zoom levels, and pan positions.
 - Open threads to the right by default and inward to the left for anchors in the
-  rightmost 30% of the image.
-- Pan with pointer drag and zoom from 50% to 250%, with a one-click reset. The
-  browser remembers each review's last canvas view after a refresh.
+  rightmost 30% of the image. When zoomed in, the pin's on-screen position also
+  counts: a card that would not fit on its side of the visible canvas opens on
+  the other side, and pins near the bottom open their card upwards.
+- Pan with pointer drag (the artwork follows the pointer 1:1) and zoom from 50%
+  to 250% with the buttons (around the image centre, so the artwork never
+  shifts sideways) or Ctrl/Cmd + wheel and trackpad pinch (around the cursor).
+  At least 80px of the image always stays in view, and the browser remembers
+  each review's last canvas view after a refresh.
 - Synchronize new comments and edits between connected clients with Liveblocks.
 - Show each connected reviewer’s live, named cursor on the same image detail.
 - Switch between named demo reviewers to verify attribution and ownership.
@@ -88,9 +95,10 @@ For a plain-language explanation of the implementation, see
 ## How to use it
 
 1. Choose a name from **Reviewing as** to select a demo reviewer.
-2. Select **Comment**, then click a point inside the artwork.
+2. Click a point inside the artwork (or select **Comment** first, then click).
 3. Enter feedback and select **Post comment**.
-4. Drag the artwork to pan. Use the bottom controls to zoom or reset the view.
+4. Drag the artwork to pan. Use the bottom controls or Ctrl/Cmd + wheel to zoom,
+   and the percentage button to reset the view.
    Pan and zoom are remembered in this browser for each review room.
 5. Select a pin to open its compact thread. **Edit** and **Delete** appear only
    for feedback created by the selected reviewer.
@@ -115,6 +123,10 @@ npm run typecheck     # TypeScript
 npm run format:check  # Prettier verification
 npm run build         # Production build
 ```
+
+There is no ESLint setup: Next.js 16 removed `next lint`, and adding a new lint
+configuration late would mostly add churn. Strict TypeScript, Prettier, Vitest
+and Playwright are the quality checks for this project.
 
 The Playwright suite starts the app on port `3100`, uses a unique Liveblocks room
 for each test, and covers:
@@ -168,9 +180,34 @@ The artwork can therefore transform independently while pins remain native-size
 UI elements. This avoids scaling and counter-scaling raster avatars, which would
 make them look soft or pixelated, while preserving their exact image anchors.
 
-The coordinate conversion and the 70% horizontal flip threshold live in
-`src/canvas.ts`, separate from React, so the difficult geometry is covered by
-fast unit tests.
+The coordinate conversion, the flip rules, zooming around a point, pan limits
+and the click-vs-drag threshold live in `src/canvas.ts`, separate from React, so
+the difficult geometry is covered by fast unit tests.
+
+### Click to comment vs drag to pan
+
+Both happen on the same element, so the canvas waits until the pointer is
+released to decide. If it moved less than 4px it was a click, and the anchor is
+taken from the release point. If a thread was open when the press started, the
+click only closes that thread, the same way design tools behave.
+
+### Thread placement
+
+The brief's rule comes first: anchors in the right 30% of the image open
+inwards. Then `getThreadPlacement` checks the pin's position on screen: if the
+card does not fit on that side of the visible canvas but fits on the other, it
+flips, and near the bottom edge it grows upwards. That matters when zoomed in,
+where a pin in the middle of the image can sit right at the edge of the screen.
+
+### Zoom and pan
+
+Zooming keeps one point fixed: the image centre for the buttons, the cursor for
+Ctrl/Cmd + wheel. The new pan is `focus - (focus - pan) * nextZoom / zoom`; with
+the image centre as the focus that leaves the pan unchanged. Pan is clamped so at
+least 80px of the image stays visible. While dragging, pointer moves are
+coalesced into one update per animation frame, and the view is saved to local
+storage after a short pause rather than on every move. This logic lives in
+`useCanvasViewport`, which also saves the view per review room.
 
 ### Realtime rooms and authentication
 
@@ -220,13 +257,17 @@ an optimistically created thread has not yet reached the Liveblocks REST API.
 
 ## Error handling
 
-- A missing Liveblocks secret returns a controlled auth error instead of failing
-  during the production build.
+- A missing or rejected Liveblocks secret shows a clear "key missing" or
+  "authentication failed" screen with what to fix. The auth callback tells
+  Liveblocks to stop retrying on 401/403 instead of spinning forever, while
+  temporary failures still retry with back-off.
 - The page error boundary offers a retry for connection/configuration failures.
 - Connection status distinguishes connecting, live, reconnecting, and offline.
 - Image and comment-operation failures use accessible `role="alert"` messages.
-- Empty comments cannot be submitted; failed edits remain open with an inline
-  message so the user's text is not lost.
+  If the artwork fails to load, commenting is paused until it does.
+- Empty comments cannot be submitted, and new comments and edits share a 2,000
+  character limit; failed edits remain open with an inline message so the
+  user's text is not lost.
 - Long comments are clamped to three lines with accessible Show more/Show less
   controls.
 
@@ -238,7 +279,8 @@ public/campaign-review.svg         Local review artwork
 src/app/api/comments/route.ts      Validated server-side edits
 src/app/api/liveblocks-auth/       Exact-room Liveblocks authorization
 src/components/                    Canvas, placement, thread, and loading UI
-src/canvas.ts                      Pure anchor and alignment rules
+src/canvas.ts                      Pure anchor, placement, zoom and pan rules
+src/useCanvasViewport.ts           Pan/zoom state, limits and persistence
 src/canvas.test.ts                 Vitest unit coverage
 src/user-colors.ts                 Stable colors for authors and live cursors
 RESPONSE.md                        Part A product-thinking response
@@ -261,7 +303,36 @@ starter, work through the coordinate model, write React/TypeScript/CSS, and add
 Vitest and Playwright coverage. I reviewed the output myself and kept changing it
 when the result worked technically but did not feel right to use.
 
-### The clearest thing AI got wrong
+I also used **Claude (Claude Code)** to review the Codex-built project against
+the brief and then to implement its recommendations on a separate
+`claude-recommendations` branch: plain click-to-comment, screen-aware thread
+placement, cursor zoom, pan limits and the missing-key screen. I compare the two
+in [AI-COMPARISON.md](AI-COMPARISON.md).
+
+Something that came up during that work: a new bottom-edge test failed
+because focusing the composer scrolled the clipped canvas by about 60px, which
+moved the artwork away from its pins. Rather than adjusting the test, the fix
+was to stop the scroll at the source (`overflow: clip` on the canvas and
+focusing with `preventScroll`).
+
+### What Claude got wrong
+
+Claude's first pan/zoom change made the zoom buttons zoom around the middle of
+the screen instead of the image, so once the image was panned it jumped sideways
+on every click. Panning also felt sluggish and didn't keep up with the mouse. I
+caught this by testing it by hand; Claude's own review and tests had missed it,
+because its tests only checked the pan values in the transform string and not
+what the image actually did on screen.
+
+The fix: the buttons zoom around the image centre again (cursor zoom stays for
+Ctrl/Cmd + wheel), pointer moves are batched into one update per animation frame,
+and the saved view is written after a short pause instead of on every move. I
+added Playwright tests that measure the artwork on screen: a 200px drag must
+move it 200px (±5), zoom clicks must keep its centre within 1px while pins stay
+on their anchors, and a drag must never create a comment. Playwright runs now
+also have per-test and global timeouts so a stuck run fails quickly.
+
+### What Codex got wrong
 
 Codex reported comment editing as fixed because the current card showed the new
 text. It wasn't actually persisted: Playwright opened a second browser and still

@@ -92,7 +92,7 @@ test("loads a responsive collaborative workspace", async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByLabel("Canvas zoom controls")).toBeVisible();
   await expect(
-    page.getByText("Place feedback directly on the artwork")
+    page.getByText("Click the artwork to leave feedback")
   ).toBeHidden();
   await expect(page.getByText("Reviewing as", { exact: true })).toBeVisible();
   const reviewerControl = await page
@@ -618,4 +618,202 @@ test("keeps multiple reviewers visible while switching browser windows", async (
 
   await secondReviewer.close();
   await thirdReviewer.close();
+});
+
+test("places a comment with a plain click but never after a pan", async ({
+  page,
+}) => {
+  await openReview(page);
+  const artwork = page.getByTestId("artwork");
+  const composer = page.getByRole("textbox", { name: "New comment" });
+  const bounds = await artwork.boundingBox();
+  expect(bounds).not.toBeNull();
+  const point = {
+    x: bounds!.x + bounds!.width * 0.3,
+    y: bounds!.y + bounds!.height * 0.3,
+  };
+
+  // A drag pans the canvas and must not open the composer.
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  await page.mouse.move(point.x + 60, point.y + 30, { steps: 5 });
+  await page.mouse.up();
+  await expect(artwork).toHaveAttribute("style", /60px.*30px/);
+  await expect(composer).toHaveCount(0);
+
+  // A plain click places the composer without pressing "Comment" first.
+  const moved = await artwork.boundingBox();
+  await page.mouse.click(
+    moved!.x + moved!.width * 0.3,
+    moved!.y + moved!.height * 0.3
+  );
+  await expect(composer).toBeVisible();
+  await composer.fill("Placed with a click");
+  await page.getByRole("button", { name: "Post comment" }).click();
+  await expect(
+    page.getByText("Placed with a click", { exact: true })
+  ).toBeVisible({ timeout: 15_000 });
+
+  const anchor = page.getByTestId("comment-anchor");
+  expect(Number(await anchor.getAttribute("data-anchor-x"))).toBeCloseTo(
+    0.3,
+    2
+  );
+  expect(Number(await anchor.getAttribute("data-anchor-y"))).toBeCloseTo(
+    0.3,
+    2
+  );
+
+  // With a thread open, clicking the artwork only closes the thread.
+  await page.mouse.click(
+    moved!.x + moved!.width * 0.6,
+    moved!.y + moved!.height * 0.6
+  );
+  await expect(
+    page.getByText("Placed with a click", { exact: true })
+  ).toBeHidden();
+  await expect(composer).toHaveCount(0);
+});
+
+async function artworkCentre(page: Page) {
+  const box = await page.getByTestId("artwork").boundingBox();
+  expect(box).not.toBeNull();
+  return {
+    x: box!.x + box!.width / 2,
+    y: box!.y + box!.height / 2,
+    width: box!.width,
+  };
+}
+
+async function dragArtwork(page: Page, dx: number, dy: number, steps = 20) {
+  // Start from the part of the artwork that is actually on screen.
+  const centre = await artworkCentre(page);
+  const viewport = await page
+    .getByLabel("Collaborative image canvas")
+    .boundingBox();
+  const start = {
+    x: Math.min(
+      viewport!.x + viewport!.width - 40,
+      Math.max(viewport!.x + 40, centre.x)
+    ),
+    y: Math.min(
+      viewport!.y + viewport!.height - 40,
+      Math.max(viewport!.y + 40, centre.y)
+    ),
+  };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + dx, start.y + dy, { steps });
+  await page.mouse.up();
+}
+
+test("pans the artwork 1:1 with the pointer", async ({ page }) => {
+  await openReview(page);
+  await createComment(page, { text: "Pan anchor", x: 0.62, y: 0.4 });
+  await page.keyboard.press("Escape");
+  const before = await artworkCentre(page);
+  const pinBefore = await relativeAnchorPosition(page);
+
+  await dragArtwork(page, 200, 0);
+  await expect
+    .poll(async () => Math.abs((await artworkCentre(page)).x - before.x - 200))
+    .toBeLessThanOrEqual(5);
+  const afterX = await artworkCentre(page);
+  expect(Math.abs(afterX.x - before.x - 200)).toBeLessThanOrEqual(5);
+  expect(Math.abs(afterX.y - before.y)).toBeLessThanOrEqual(5);
+
+  // A fast, few-step drag must also land exactly where the pointer stopped.
+  await dragArtwork(page, -150, 90, 3);
+  const afterXY = await artworkCentre(page);
+  expect(Math.abs(afterXY.x - afterX.x + 150)).toBeLessThanOrEqual(5);
+  expect(Math.abs(afterXY.y - afterX.y - 90)).toBeLessThanOrEqual(5);
+
+  // Panning never creates a comment, and the pin stays on its anchor.
+  await expect(page.getByRole("textbox", { name: "New comment" })).toHaveCount(
+    0
+  );
+  await expect(page.getByTestId("comment-anchor")).toHaveCount(1);
+  const pinAfter = await relativeAnchorPosition(page);
+  expect(pinAfter.x).toBeCloseTo(pinBefore.x, 2);
+  expect(pinAfter.y).toBeCloseTo(pinBefore.y, 2);
+});
+
+test("zoom buttons keep the image centre still and pins anchored", async ({
+  page,
+}) => {
+  await openReview(page);
+  await createComment(page, { text: "Zoom anchor", x: 0.3, y: 0.6 });
+  await page.keyboard.press("Escape");
+  await dragArtwork(page, 120, -60);
+  const reset = page.getByRole("button", { name: "Reset canvas view" });
+  const centre = await artworkCentre(page);
+  const pin = await relativeAnchorPosition(page);
+
+  for (const [button, label] of [
+    ["Zoom in", "125%"],
+    ["Zoom in", "150%"],
+    ["Zoom out", "125%"],
+    ["Zoom out", "100%"],
+    ["Zoom out", "75%"],
+  ] as const) {
+    await page.getByRole("button", { name: button }).click();
+    await expect(reset).toHaveText(label);
+    const next = await artworkCentre(page);
+    expect(Math.abs(next.x - centre.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(next.y - centre.y)).toBeLessThanOrEqual(1);
+    const nextPin = await relativeAnchorPosition(page);
+    expect(nextPin.x).toBeCloseTo(pin.x, 2);
+    expect(nextPin.y).toBeCloseTo(pin.y, 2);
+  }
+});
+
+test("keeps part of the image in view after a huge drag", async ({ page }) => {
+  await openReview(page);
+  await dragArtwork(page, 3000, 0, 6);
+
+  const viewport = await page
+    .getByLabel("Collaborative image canvas")
+    .boundingBox();
+  const dragged = await page.getByTestId("artwork").boundingBox();
+  expect(dragged!.x).toBeLessThanOrEqual(viewport!.x + viewport!.width - 79);
+
+  // Dragging back works immediately, so the clamp never traps the image.
+  const before = await artworkCentre(page);
+  await dragArtwork(page, -200, 0);
+  const after = await artworkCentre(page);
+  expect(Math.abs(after.x - before.x + 200)).toBeLessThanOrEqual(5);
+});
+
+test("opens threads upwards near the bottom of the canvas", async ({
+  page,
+}) => {
+  await openReview(page);
+  const artworkLocator = page.getByTestId("artwork");
+  const initialHeight = (await artworkLocator.boundingBox())!.height;
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect(
+    page.getByRole("button", { name: "Reset canvas view" })
+  ).toHaveText("150%");
+  await expect
+    .poll(async () => (await artworkLocator.boundingBox())!.height)
+    .toBeCloseTo(initialHeight * 1.5, 0);
+
+  const artwork = await artworkLocator.boundingBox();
+  const viewport = await page
+    .getByLabel("Collaborative image canvas")
+    .boundingBox();
+  // Click just above the bottom edge of the visible canvas.
+  await page.mouse.click(
+    artwork!.x + artwork!.width * 0.3,
+    viewport!.y + viewport!.height - 60
+  );
+  await expect(page.locator(".pending-comment")).toHaveAttribute(
+    "data-align",
+    "end"
+  );
+  const composer = await page.locator(".new-comment-composer").boundingBox();
+  expect(composer!.y + composer!.height).toBeLessThanOrEqual(
+    viewport!.y + viewport!.height
+  );
 });

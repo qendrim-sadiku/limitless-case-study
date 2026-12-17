@@ -7,66 +7,93 @@ import {
   RefObject,
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from "react";
-import { getImageAnchor, getThreadSide, ImageAnchor } from "../canvas";
+import { getImageAnchor, ImageAnchor, Point, ThreadPlacement } from "../canvas";
+import { MAX_COMMENT_LENGTH } from "../comment-limits";
 import { useMaxZIndex } from "../hooks";
 
-type PendingAnchor = ImageAnchor & {
-  clientX: number;
-  clientY: number;
-};
+export type Placement =
+  | { mode: "idle" }
+  | { mode: "placing" }
+  | { mode: "placed"; anchor: ImageAnchor };
 
-type PlaceThreadButtonProps = {
-  documentRef: RefObject<HTMLDivElement | null>;
-};
+export type CommentPlacementController = ReturnType<typeof useCommentPlacement>;
 
-export function PlaceThreadButton({ documentRef }: PlaceThreadButtonProps) {
-  const creatorId = useSelf((me) => me.id);
-  const [state, setState] = useState<"initial" | "placing" | "placed">(
-    "initial"
+/**
+ * State machine for creating a comment:
+ * idle → placing (Comment button) → placed (click on the artwork) → idle.
+ * A plain click on the artwork jumps straight from idle to placed.
+ */
+export function useCommentPlacement() {
+  const [placement, setPlacement] = useState<Placement>({ mode: "idle" });
+
+  const cancel = useCallback(() => setPlacement({ mode: "idle" }), []);
+  const startPlacing = useCallback(() => setPlacement({ mode: "placing" }), []);
+  const placeAt = useCallback(
+    (anchor: ImageAnchor) => setPlacement({ mode: "placed", anchor }),
+    []
   );
-  const [anchor, setAnchor] = useState<PendingAnchor | null>(null);
-
-  const reset = useCallback(() => {
-    setState("initial");
-    setAnchor(null);
-  }, []);
 
   useEffect(() => {
-    if (state === "initial") {
+    if (placement.mode === "idle") {
       return;
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        reset();
+        cancel();
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [reset, state]);
+  }, [cancel, placement.mode]);
+
+  return { cancel, placeAt, placement, startPlacing };
+}
+
+type PlaceThreadButtonProps = {
+  /** Composer position in page (fixed) coordinates, projected from the anchor. */
+  composerPosition: Point | null;
+  composerPlacement: ThreadPlacement;
+  controller: CommentPlacementController;
+  disabled: boolean;
+  documentRef: RefObject<HTMLDivElement | null>;
+  onCreated: (threadId: string) => void;
+};
+
+export function PlaceThreadButton({
+  composerPlacement,
+  composerPosition,
+  controller,
+  disabled,
+  documentRef,
+  onCreated,
+}: PlaceThreadButtonProps) {
+  const creatorId = useSelf((me) => me.id);
+  const { cancel, placeAt, placement, startPlacing } = controller;
 
   return (
     <>
       <button
         aria-label="Add a comment"
         className="add-comment-button"
-        disabled={!creatorId}
-        onClick={() => setState("placing")}
+        disabled={!creatorId || disabled}
+        onClick={startPlacing}
         type="button"
       >
         <MessageSquarePlus aria-hidden size={17} />
         Comment
       </button>
 
-      {state !== "initial" ? (
+      {placement.mode !== "idle" ? (
         <div
           className="placement-overlay"
           onClick={(event) => {
-            if (state !== "placing") {
-              reset();
+            if (placement.mode !== "placing") {
+              cancel();
               return;
             }
 
@@ -75,37 +102,34 @@ export function PlaceThreadButton({ documentRef }: PlaceThreadButtonProps) {
               ? getImageAnchor({ x: event.clientX, y: event.clientY }, bounds)
               : null;
 
-            if (!imageAnchor) {
-              reset();
-              return;
+            if (imageAnchor) {
+              placeAt(imageAnchor);
+            } else {
+              cancel();
             }
-
-            setAnchor({
-              ...imageAnchor,
-              clientX: event.clientX,
-              clientY: event.clientY,
-            });
-            setState("placed");
           }}
           onContextMenu={(event) => {
             event.preventDefault();
-            reset();
+            cancel();
           }}
         />
       ) : null}
 
-      {state === "placing" ? (
+      {placement.mode === "placing" ? (
         <div className="placement-instruction" role="status">
           <MousePointer2 aria-hidden size={14} />
           Click the artwork to place your comment · Esc to cancel
         </div>
       ) : null}
 
-      {state === "placed" && anchor && creatorId ? (
+      {placement.mode === "placed" && composerPosition && creatorId ? (
         <ThreadComposer
-          anchor={anchor}
+          anchor={placement.anchor}
           creatorId={creatorId}
-          onSubmit={reset}
+          onClose={cancel}
+          onCreated={onCreated}
+          placement={composerPlacement}
+          position={composerPosition}
         />
       ) : null}
     </>
@@ -115,26 +139,38 @@ export function PlaceThreadButton({ documentRef }: PlaceThreadButtonProps) {
 function ThreadComposer({
   anchor,
   creatorId,
-  onSubmit,
+  onClose,
+  onCreated,
+  placement,
+  position,
 }: {
-  anchor: PendingAnchor;
+  anchor: ImageAnchor;
   creatorId: string;
-  onSubmit: () => void;
+  onClose: () => void;
+  onCreated: (threadId: string) => void;
+  placement: ThreadPlacement;
+  position: Point;
 }) {
   const createThread = useCreateThread();
   const maxZIndex = useMaxZIndex();
   const [comment, setComment] = useState("");
-  const side = getThreadSide(anchor.x);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Focus without scrolling: the composer is fixed-position, and letting the
+  // browser scroll an ancestor into view would move the artwork under it.
+  useEffect(() => {
+    textareaRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     const text = comment.trim();
-    if (!text) {
+    if (!text || text.length > MAX_COMMENT_LENGTH) {
       return;
     }
 
-    createThread({
+    const thread = createThread({
       body: {
         version: 1,
         content: [
@@ -150,20 +186,22 @@ function ThreadComposer({
         zIndex: maxZIndex + 1,
       },
     });
-    onSubmit();
+    onCreated(thread.id);
+    onClose();
   };
 
   return (
     <div
       className="pending-comment"
-      data-side={side}
+      data-align={placement.align}
+      data-side={placement.side}
       onPointerDown={(event) => event.stopPropagation()}
       style={
         {
-          left: anchor.clientX,
-          top: anchor.clientY,
-          "--comment-x": `${anchor.clientX}px`,
-          "--comment-y": `${anchor.clientY}px`,
+          left: position.x,
+          top: position.y,
+          "--comment-x": `${position.x}px`,
+          "--comment-y": `${position.y}px`,
         } as CSSProperties
       }
     >
@@ -175,15 +213,16 @@ function ThreadComposer({
       <form className="new-comment-composer" onSubmit={handleSubmit}>
         <label htmlFor="new-comment">New comment</label>
         <textarea
-          autoFocus
           id="new-comment"
+          maxLength={MAX_COMMENT_LENGTH}
           onChange={(event) => setComment(event.target.value)}
           placeholder="Write a comment…"
+          ref={textareaRef}
           rows={3}
           value={comment}
         />
         <div className="new-comment-actions">
-          <button onClick={onSubmit} type="button">
+          <button onClick={onClose} type="button">
             <X aria-hidden size={13} />
             Cancel
           </button>

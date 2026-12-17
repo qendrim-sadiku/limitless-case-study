@@ -19,22 +19,36 @@ import {
   CSSProperties,
   createContext,
   FormEvent,
+  memo,
   ReactNode,
   useContext,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
-import { getThreadSide } from "../canvas";
+import { getThreadPlacement } from "../canvas";
+import { MAX_COMMENT_LENGTH } from "../comment-limits";
 import { useMaxZIndex } from "../hooks";
 import { getUserColor } from "../user-colors";
 
 type AnchoredThreadProps = {
-  position: { x: number; y: number };
+  /** Open on mount: true for the thread the current user just created. */
+  defaultOpen: boolean;
+  onOpenChange: (threadId: string, open: boolean) => void;
   thread: ThreadData;
+  viewportHeight: number;
+  viewportWidth: number;
+  /** Pin position in the unscaled viewport overlay, in CSS pixels. */
+  x: number;
+  y: number;
 };
+
+/** Approximate size of an open thread card, used to pick its side. */
+const THREAD_CARD = { width: 300, height: 220 };
+const THREAD_SIDE_OFFSET = 10;
+/** Distance from the pin centre to the card: side offset plus half the pin. */
+const THREAD_GAP = THREAD_SIDE_OFFSET + 16;
 
 const ReviewCommentActionsContext = createContext<{
   commentId?: string;
@@ -123,10 +137,17 @@ function ReviewComment(props: CommentProps) {
   );
 }
 
-export function AnchoredThread({ position, thread }: AnchoredThreadProps) {
-  const defaultOpen = useMemo(() => {
-    return Number(new Date()) - Number(new Date(thread.createdAt)) <= 100;
-  }, [thread]);
+// Memoised so that unrelated canvas updates (panning state, banners, the
+// composer) don't re-render every thread; pan/zoom still update x and y.
+export const AnchoredThread = memo(function AnchoredThread({
+  defaultOpen,
+  onOpenChange,
+  thread,
+  viewportHeight,
+  viewportWidth,
+  x,
+  y,
+}: AnchoredThreadProps) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -142,14 +163,30 @@ export function AnchoredThread({ position, thread }: AnchoredThreadProps) {
   const room = useRoom();
   const maxZIndex = useMaxZIndex();
   const isMobile = useMediaQuery("(max-width: 720px)");
-  const side = isMobile
-    ? thread.metadata.x >= 0.5
-      ? "left"
-      : "right"
-    : getThreadSide(thread.metadata.x);
+  // Mobile cards are positioned by CSS around a fixed 50% split; on larger
+  // screens the side and vertical direction follow the pin's screen position.
+  const { side, align } = isMobile
+    ? ({
+        side: thread.metadata.x >= 0.5 ? "left" : "right",
+        align: "start",
+      } as const)
+    : getThreadPlacement({
+        anchorX: thread.metadata.x,
+        card: THREAD_CARD,
+        gap: THREAD_GAP,
+        screen: { x, y },
+        viewport: { height: viewportHeight, width: viewportWidth },
+      });
   const currentZIndex = isOpen ? maxZIndex + 1 : thread.metadata.zIndex || 0;
   const canEdit = firstComment?.userId === currentUserId;
   const threadColor = getUserColor(firstComment?.userId || thread.id);
+
+  // Tell the canvas which threads are open, so a click that only closes a
+  // thread does not also start a new comment.
+  useEffect(() => {
+    onOpenChange(thread.id, isOpen);
+    return () => onOpenChange(thread.id, false);
+  }, [isOpen, onOpenChange, thread.id]);
 
   useEffect(() => {
     if (!firstComment) {
@@ -283,6 +320,7 @@ export function AnchoredThread({ position, thread }: AnchoredThreadProps) {
           className={hasLongToken(editText) ? "break-long-token" : undefined}
           disabled={isSaving}
           id={`edit-${firstComment.id}`}
+          maxLength={MAX_COMMENT_LENGTH}
           onChange={(event) => setEditText(event.target.value)}
           onPointerDown={(event) => event.stopPropagation()}
           rows={2}
@@ -405,9 +443,8 @@ export function AnchoredThread({ position, thread }: AnchoredThreadProps) {
       }}
     >
       <FloatingThread
-        align="start"
+        align={align}
         className={`review-thread ${mobilePositionClass}`}
-        defaultOpen={defaultOpen}
         components={{ Comment: ReviewComment }}
         onOpenChange={handleOpenChange}
         open={isOpen}
@@ -416,7 +453,7 @@ export function AnchoredThread({ position, thread }: AnchoredThreadProps) {
         showReactions={false}
         showResolveAction={false}
         side={side}
-        sideOffset={10}
+        sideOffset={THREAD_SIDE_OFFSET}
         style={
           {
             "--comment-accent": threadColor.accent,
@@ -428,6 +465,7 @@ export function AnchoredThread({ position, thread }: AnchoredThreadProps) {
         <div
           className="comment-anchor"
           data-anchor-x={thread.metadata.x}
+          data-align={align}
           data-anchor-y={thread.metadata.y}
           data-side={side}
           data-testid="comment-anchor"
@@ -436,8 +474,8 @@ export function AnchoredThread({ position, thread }: AnchoredThreadProps) {
           style={
             {
               "--comment-accent": threadColor.accent,
-              left: `${position.x}px`,
-              top: `${position.y}px`,
+              left: `${x}px`,
+              top: `${y}px`,
               transform: "translate(-50%, -50%)",
               zIndex: currentZIndex,
             } as CSSProperties
@@ -448,7 +486,7 @@ export function AnchoredThread({ position, thread }: AnchoredThreadProps) {
       </FloatingThread>
     </ReviewCommentActionsContext.Provider>
   );
-}
+});
 
 function useMediaQuery(query: string) {
   const [matches, setMatches] = useState(false);
