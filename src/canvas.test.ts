@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { getImageAnchor, getThreadSide, projectImageAnchor } from "./canvas";
+import {
+  clampPan,
+  getImageAnchor,
+  getThreadPlacement,
+  getThreadSide,
+  isClick,
+  projectImageAnchor,
+  zoomAroundPoint,
+} from "./canvas";
 
 describe("getImageAnchor", () => {
   const bounds = {
@@ -90,5 +98,120 @@ describe("projectImageAnchor", () => {
         }
       )
     ).toEqual({ x: 424, y: 318 });
+  });
+});
+
+describe("getThreadPlacement", () => {
+  const base = {
+    card: { width: 300, height: 220 },
+    gap: 26,
+    viewport: { width: 1200, height: 800 },
+  };
+
+  it("follows the image-edge rule when the card fits", () => {
+    expect(
+      getThreadPlacement({ ...base, anchorX: 0.3, screen: { x: 400, y: 200 } })
+    ).toEqual({ side: "right", align: "start" });
+    expect(
+      getThreadPlacement({ ...base, anchorX: 0.8, screen: { x: 700, y: 200 } })
+    ).toEqual({ side: "left", align: "start" });
+  });
+
+  it("opens inwards when a zoomed-in pin is near the viewport's right edge", () => {
+    expect(
+      getThreadPlacement({ ...base, anchorX: 0.5, screen: { x: 1000, y: 200 } })
+    ).toEqual({ side: "left", align: "start" });
+  });
+
+  it("opens to the right when a left-preferring pin is near the left edge", () => {
+    expect(
+      getThreadPlacement({ ...base, anchorX: 0.9, screen: { x: 150, y: 200 } })
+    ).toEqual({ side: "right", align: "start" });
+  });
+
+  it("keeps the preferred side when neither side fits", () => {
+    expect(
+      getThreadPlacement({
+        ...base,
+        anchorX: 0.2,
+        screen: { x: 200, y: 200 },
+        viewport: { width: 420, height: 800 },
+      }).side
+    ).toBe("right");
+  });
+
+  it("opens upwards near the bottom edge", () => {
+    expect(
+      getThreadPlacement({ ...base, anchorX: 0.3, screen: { x: 400, y: 700 } })
+    ).toEqual({ side: "right", align: "end" });
+  });
+});
+
+describe("zoomAroundPoint", () => {
+  it("scales the pan when zooming around the viewport centre", () => {
+    expect(zoomAroundPoint({ x: 40, y: -20 }, 1, 2, { x: 0, y: 0 })).toEqual({
+      x: 80,
+      y: -40,
+    });
+  });
+
+  it("keeps the image pixel under the cursor fixed", () => {
+    const projection = {
+      imageHeight: 400,
+      imageWidth: 600,
+      viewportHeight: 800,
+      viewportWidth: 1000,
+    };
+    const anchor = { x: 0.8, y: 0.3 };
+    const pan = { x: 30, y: 10 };
+    const before = projectImageAnchor(anchor, {
+      ...projection,
+      panX: pan.x,
+      panY: pan.y,
+      zoom: 1,
+    });
+    const focus = {
+      x: before.x - projection.viewportWidth / 2,
+      y: before.y - projection.viewportHeight / 2,
+    };
+    const nextPan = zoomAroundPoint(pan, 1, 1.75, focus);
+    const after = projectImageAnchor(anchor, {
+      ...projection,
+      panX: nextPan.x,
+      panY: nextPan.y,
+      zoom: 1.75,
+    });
+
+    expect(after.x).toBeCloseTo(before.x, 6);
+    expect(after.y).toBeCloseTo(before.y, 6);
+  });
+});
+
+describe("clampPan", () => {
+  const layout = {
+    imageHeight: 400,
+    imageWidth: 600,
+    viewportHeight: 800,
+    viewportWidth: 1000,
+    zoom: 1,
+  };
+
+  it("leaves a pan that keeps the image visible untouched", () => {
+    expect(clampPan({ x: 120, y: -90 }, layout)).toEqual({ x: 120, y: -90 });
+  });
+
+  it("stops the image from leaving the viewport", () => {
+    // 500 + 300 - 80 = 720 horizontally, 400 + 200 - 80 = 520 vertically.
+    expect(clampPan({ x: 5000, y: -5000 }, layout)).toEqual({
+      x: 720,
+      y: -520,
+    });
+  });
+});
+
+describe("isClick", () => {
+  it("treats tiny pointer movement as a click and larger movement as a drag", () => {
+    expect(isClick({ x: 10, y: 10 }, { x: 12, y: 12 })).toBe(true);
+    expect(isClick({ x: 10, y: 10 }, { x: 16, y: 10 })).toBe(false);
   });
 });
