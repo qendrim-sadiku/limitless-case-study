@@ -20,8 +20,9 @@ For a plain-language explanation of the implementation, see
   rightmost 30% of the image. When zoomed in, the pin's on-screen position also
   counts: a card that would not fit on its side of the visible canvas opens on
   the other side, and pins near the bottom open their card upwards.
-- Pan with pointer drag and zoom from 50% to 250% with the buttons (around the
-  viewport centre) or Ctrl/Cmd + wheel and trackpad pinch (around the cursor).
+- Pan with pointer drag (the artwork follows the pointer 1:1) and zoom from 50%
+  to 250% with the buttons (around the image centre, so the artwork never
+  shifts sideways) or Ctrl/Cmd + wheel and trackpad pinch (around the cursor).
   At least 80px of the image always stays in view, and the browser remembers
   each review's last canvas view after a refresh.
 - Synchronize new comments and edits between connected clients with Liveblocks.
@@ -200,9 +201,12 @@ where a pin in the middle of the image can sit right at the edge of the screen.
 
 ### Zoom and pan
 
-Zooming keeps one point fixed: the viewport centre for the buttons, the cursor
-for Ctrl/Cmd + wheel. The new pan is `focus - (focus - pan) * nextZoom / zoom`.
-Pan is clamped so at least 80px of the image stays visible. This logic lives in
+Zooming keeps one point fixed: the image centre for the buttons, the cursor for
+Ctrl/Cmd + wheel. The new pan is `focus - (focus - pan) * nextZoom / zoom`; with
+the image centre as the focus that leaves the pan unchanged. Pan is clamped so at
+least 80px of the image stays visible. While dragging, pointer moves are
+coalesced into one update per animation frame, and the view is saved to local
+storage after a short pause rather than on every move. This logic lives in
 `useCanvasViewport`, which also saves the view per review room.
 
 ### Realtime rooms and authentication
@@ -299,10 +303,11 @@ starter, work through the coordinate model, write React/TypeScript/CSS, and add
 Vitest and Playwright coverage. I reviewed the output myself and kept changing it
 when the result worked technically but did not feel right to use.
 
-I also used **Claude (Claude Code)** to review the finished project against the
-brief and to make the fixes on the `claude-recommendations` branch: plain
-click-to-comment, screen-aware thread placement, zooming around the centre or
-cursor, pan limits and the missing-key screen.
+I also used **Claude (Claude Code)** to review the Codex-built project against
+the brief and then to implement its recommendations on a separate
+`claude-recommendations` branch: plain click-to-comment, screen-aware thread
+placement, cursor zoom, pan limits and the missing-key screen. I compare the two
+in [AI-COMPARISON.md](AI-COMPARISON.md).
 
 Something that came up during that work: a new bottom-edge test failed
 because focusing the composer scrolled the clipped canvas by about 60px, which
@@ -310,7 +315,24 @@ moved the artwork away from its pins. Rather than adjusting the test, the fix
 was to stop the scroll at the source (`overflow: clip` on the canvas and
 focusing with `preventScroll`).
 
-### The clearest thing AI got wrong
+### What Claude got wrong
+
+Claude's first pan/zoom change made the zoom buttons zoom around the middle of
+the screen instead of the image, so once the image was panned it jumped sideways
+on every click. Panning also felt sluggish and didn't keep up with the mouse. I
+caught this by testing it by hand; Claude's own review and tests had missed it,
+because its tests only checked the pan values in the transform string and not
+what the image actually did on screen.
+
+The fix: the buttons zoom around the image centre again (cursor zoom stays for
+Ctrl/Cmd + wheel), pointer moves are batched into one update per animation frame,
+and the saved view is written after a short pause instead of on every move. I
+added Playwright tests that measure the artwork on screen: a 200px drag must
+move it 200px (±5), zoom clicks must keep its centre within 1px while pins stay
+on their anchors, and a drag must never create a comment. Playwright runs now
+also have per-test and global timeouts so a stuck run fails quickly.
+
+### What Codex got wrong
 
 Codex reported comment editing as fixed because the current card showed the new
 text. It wasn't actually persisted: Playwright opened a second browser and still
