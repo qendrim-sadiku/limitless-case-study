@@ -31,8 +31,8 @@ import { getThreadSide } from "../canvas";
 import { useMaxZIndex } from "../hooks";
 
 type AnchoredThreadProps = {
+  position: { x: number; y: number };
   thread: ThreadData;
-  zoom: number;
 };
 
 const COMMENT_COLORS = [
@@ -131,7 +131,7 @@ function ReviewComment(props: CommentProps) {
   );
 }
 
-export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
+export function AnchoredThread({ position, thread }: AnchoredThreadProps) {
   const defaultOpen = useMemo(() => {
     return Number(new Date()) - Number(new Date(thread.createdAt)) <= 100;
   }, [thread]);
@@ -444,9 +444,9 @@ export function AnchoredThread({ thread, zoom }: AnchoredThreadProps) {
           style={
             {
               "--comment-accent": threadColor.accent,
-              left: `${thread.metadata.x * 100}%`,
-              top: `${thread.metadata.y * 100}%`,
-              transform: `translate(-50%, -50%) scale(${1 / zoom})`,
+              left: `${position.x}px`,
+              top: `${position.y}px`,
+              transform: "translate(-50%, -50%)",
               zIndex: currentZIndex,
             } as CSSProperties
           }

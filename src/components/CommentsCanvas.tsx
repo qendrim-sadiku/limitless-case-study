@@ -7,6 +7,7 @@ import {
   PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -14,6 +15,7 @@ import Image from "next/image";
 import { ImageOff, Minus, Plus, RotateCcw, X } from "lucide-react";
 import { AnchoredThread } from "./AnchoredThread";
 import { PlaceThreadButton } from "./PlaceThreadButton";
+import { projectImageAnchor } from "../canvas";
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 2.5;
@@ -30,6 +32,13 @@ type PanSession = Pan & {
   startY: number;
 };
 
+type CanvasLayout = {
+  imageHeight: number;
+  imageWidth: number;
+  viewportHeight: number;
+  viewportWidth: number;
+};
+
 export function CommentsCanvas() {
   const { threads } = useThreads();
   const connectionStatus = useStatus();
@@ -38,8 +47,10 @@ export function CommentsCanvas() {
   const [isPanning, setIsPanning] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [operationError, setOperationError] = useState<string | null>(null);
+  const [canvasLayout, setCanvasLayout] = useState<CanvasLayout | null>(null);
   const panSession = useRef<PanSession | null>(null);
   const documentRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
 
   useErrorListener(
     useCallback((error) => {
@@ -57,6 +68,39 @@ export function CommentsCanvas() {
     const timeout = window.setTimeout(() => setOperationError(null), 6000);
     return () => window.clearTimeout(timeout);
   }, [operationError]);
+
+  useLayoutEffect(() => {
+    const documentElement = documentRef.current;
+    const viewportElement = viewportRef.current;
+    if (!documentElement || !viewportElement) {
+      return;
+    }
+
+    const updateLayout = () => {
+      const nextLayout = {
+        imageHeight: documentElement.offsetHeight,
+        imageWidth: documentElement.offsetWidth,
+        viewportHeight: viewportElement.clientHeight,
+        viewportWidth: viewportElement.clientWidth,
+      };
+
+      setCanvasLayout((currentLayout) =>
+        currentLayout &&
+        currentLayout.imageHeight === nextLayout.imageHeight &&
+        currentLayout.imageWidth === nextLayout.imageWidth &&
+        currentLayout.viewportHeight === nextLayout.viewportHeight &&
+        currentLayout.viewportWidth === nextLayout.viewportWidth
+          ? currentLayout
+          : nextLayout
+      );
+    };
+
+    updateLayout();
+    const observer = new ResizeObserver(updateLayout);
+    observer.observe(documentElement);
+    observer.observe(viewportElement);
+    return () => observer.disconnect();
+  }, []);
 
   const updateZoom = useCallback((nextZoom: number) => {
     setZoom(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextZoom)));
@@ -128,7 +172,11 @@ export function CommentsCanvas() {
         </div>
       </header>
 
-      <div className="canvas-viewport" aria-label="Collaborative image canvas">
+      <div
+        className="canvas-viewport"
+        aria-label="Collaborative image canvas"
+        ref={viewportRef}
+      >
         <div
           className="canvas-document"
           data-panning={isPanning || undefined}
@@ -161,12 +209,26 @@ export function CommentsCanvas() {
               <span>Refresh the page to try loading the image again.</span>
             </div>
           ) : null}
+        </div>
 
-          <div className="comments-layer">
-            {threads.map((thread) => (
-              <AnchoredThread key={thread.id} thread={thread} zoom={zoom} />
-            ))}
-          </div>
+        <div className="comments-layer">
+          {canvasLayout
+            ? threads.map((thread) => (
+                <AnchoredThread
+                  key={thread.id}
+                  position={projectImageAnchor(
+                    { x: thread.metadata.x, y: thread.metadata.y },
+                    {
+                      ...canvasLayout,
+                      panX: pan.x,
+                      panY: pan.y,
+                      zoom,
+                    }
+                  )}
+                  thread={thread}
+                />
+              ))
+            : null}
         </div>
 
         <div className="canvas-controls" aria-label="Canvas zoom controls">

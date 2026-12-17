@@ -8,6 +8,16 @@ type Point = {
   y: number;
 };
 
+type CanvasProjection = {
+  imageHeight: number;
+  imageWidth: number;
+  panX: number;
+  panY: number;
+  viewportHeight: number;
+  viewportWidth: number;
+  zoom: number;
+};
+
 type ImageBounds = {
   bottom: number;
   height: number;
@@ -43,4 +53,20 @@ export function getImageAnchor(
 
 export function getThreadSide(anchorX: number): ThreadSide {
   return anchorX >= THREAD_FLIP_THRESHOLD ? "left" : "right";
+}
+
+export function projectImageAnchor(
+  anchor: ImageAnchor,
+  projection: CanvasProjection
+): Point {
+  return {
+    x:
+      projection.viewportWidth / 2 +
+      projection.panX +
+      (anchor.x - 0.5) * projection.imageWidth * projection.zoom,
+    y:
+      projection.viewportHeight / 2 +
+      projection.panY +
+      (anchor.y - 0.5) * projection.imageHeight * projection.zoom,
+  };
 }
