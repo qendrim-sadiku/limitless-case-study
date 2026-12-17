@@ -203,7 +203,8 @@ an optimistically created thread has not yet reached the Liveblocks REST API.
 - Thread content and anchor metadata are Liveblocks state because collaborators
   must share them.
 - Live cursor coordinates use Liveblocks Presence and disappear when the pointer
-  leaves the canvas.
+  leaves the canvas or the reviewer disconnects. Extra connections using the same
+  reviewer identity are filtered so users never see their own cursor.
 - Pure geometry is framework-independent and unit tested.
 
 ## Error handling

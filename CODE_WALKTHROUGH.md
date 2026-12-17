@@ -108,6 +108,8 @@ that coordinate through their own pan and zoom. Over the surrounding canvas, the
 cursor uses normalized viewport coordinates so it remains visible everywhere.
 Presence is temporary rather than persisted: the cursor becomes `null` when the
 pointer leaves the canvas and Liveblocks removes it when the reviewer disconnects.
+Connections with the same user ID are filtered from rendering, so opening the same
+reviewer in another browser does not make that person see their own cursor.
 
 Pointer updates are batched through `requestAnimationFrame` before being sent. The
 cursor has no pointer events, so it cannot block comments, panning, or controls.
