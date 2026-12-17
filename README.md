@@ -185,6 +185,21 @@ sessions can visibly collaborate as different people.
 In a production product, this explicit demo selector and cookie would be replaced
 with the application's signed-in account and authorization rules.
 
+### Why I added live cursors
+
+Live cursors were not part of the required feature list. I added them because the
+brief described an experience similar to Figma, and Figma's named cursors answer a
+useful collaboration question immediately: who else is here, and where are they
+looking?
+
+This also applies the research approach described in Part A. When a customer is
+unavailable, I would study comparable products to find familiar patterns and
+understand their tradeoffs, then decide whether they fit this product instead of
+copying them blindly. Here, I adapted the pattern to Liveblocks Presence, the demo
+reviewer identities, and image-relative coordinates. It is an optional enhancement,
+not a replacement for completing the required commenting, anchoring, pan, and zoom
+behavior first.
+
 ### Comment creation and editing
 
 The new-comment form is controlled locally for immediate validation, then calls
@@ -251,11 +266,15 @@ refine the React/TypeScript/CSS, and create Vitest and Playwright tests. I revie
 the output rather than treating a passing check or an AI claim as proof that the
 feature was finished.
 
+### What Playwright caught before manual testing
+
 The most important automated finding came from Playwright before I found it
 manually: an edit looked correct in the current card, but a second browser still
 received the old Liveblocks text. I moved edit/delete through an ownership-checked
 server endpoint and kept optimistic UI only for immediate feedback. Playwright now
 waits for the server response and verifies the persisted result in another client.
+
+### What manual review caught
 
 Manual review caught several things the AI-assisted implementation had described
 as fixed but that were still wrong in normal use:

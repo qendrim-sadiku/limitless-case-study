@@ -101,6 +101,18 @@ which thread should appear on top.
 
 ## Live collaborator cursors
 
+### Why I added them
+
+The required task did not include live cursors, but the brief used Figma as its
+reference. In Part A, I explain that one way to learn without an available customer
+is to study comparable products, understand why a familiar pattern works, and then
+adapt it rather than copy it. I wanted the implementation to demonstrate that
+thinking. Named cursors make it clear which reviewer is present and what part of the
+canvas they are looking at, so I added them as a focused optional enhancement after
+the core requirements were working.
+
+### How they work
+
 Over the artwork, cursor Presence uses the same normalized image coordinates as
 comment anchors. Raw screen pixels would point to the wrong place when two
 reviewers have different screen sizes or zoom levels, so each receiver projects
