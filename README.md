@@ -248,7 +248,10 @@ One thing the AI initially got wrong was keeping an edit only in local UI state:
 the card looked updated, but another browser still received the old Liveblocks
 text. Playwright exposed this, so I changed edit/delete to use an ownership-checked
 server endpoint and kept optimistic UI only for immediate feedback. I also manually
-corrected the mobile card placement, spacing, and long-text behavior.
+corrected the mobile card placement, spacing, and long-text behavior. I rejected
+another attempted fix that hid every other pin while a card was open because it
+removed useful review context; the final version keeps every pin visible and layers
+an open card above only the pins it overlaps.
 
 ## Attribution
 
