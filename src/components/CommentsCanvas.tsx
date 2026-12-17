@@ -49,7 +49,6 @@ export function CommentsCanvas() {
   const [isPanning, setIsPanning] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [operationError, setOperationError] = useState<string | null>(null);
-  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [canvasLayout, setCanvasLayout] = useState<CanvasLayout | null>(null);
   const panSession = useRef<PanSession | null>(null);
   const documentRef = useRef<HTMLDivElement>(null);
@@ -113,15 +112,6 @@ export function CommentsCanvas() {
     setPan({ x: 0, y: 0 });
     setZoom(1);
   }, []);
-
-  const handleThreadOpenChange = useCallback(
-    (threadId: string, open: boolean) => {
-      setActiveThreadId((currentThreadId) =>
-        open ? threadId : currentThreadId === threadId ? null : currentThreadId
-      );
-    },
-    []
-  );
 
   const handlePanStart = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -228,11 +218,7 @@ export function CommentsCanvas() {
           {canvasLayout
             ? threads.map((thread) => (
                 <AnchoredThread
-                  isObscured={
-                    activeThreadId !== null && activeThreadId !== thread.id
-                  }
                   key={thread.id}
-                  onOpenChange={handleThreadOpenChange}
                   position={projectImageAnchor(
                     { x: thread.metadata.x, y: thread.metadata.y },
                     {

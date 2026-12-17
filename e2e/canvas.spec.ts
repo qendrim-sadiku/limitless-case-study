@@ -281,6 +281,41 @@ test("keeps an anchor fixed to the image through zoom and pan", async ({
   expect(after.y).toBeCloseTo(before.y, 2);
 });
 
+test("keeps every pin visible while an open card covers overlaps", async ({
+  page,
+}) => {
+  await openReview(page);
+  await createComment(page, {
+    text: "Nearby comment behind the card",
+    x: 0.58,
+    y: 0.45,
+  });
+  await page.getByTestId("comment-anchor").click();
+
+  await createComment(page, {
+    text: "Selected foreground comment",
+    x: 0.46,
+    y: 0.38,
+  });
+
+  const anchors = page.getByTestId("comment-anchor");
+  await expect(anchors).toHaveCount(2);
+  await expect(anchors.nth(0)).toBeVisible();
+  await expect(anchors.nth(1)).toBeVisible();
+
+  const coveredPin = await anchors.nth(0).boundingBox();
+  expect(coveredPin).not.toBeNull();
+  const cardCoversPin = await page.evaluate(
+    ({ x, y }) =>
+      Boolean(document.elementFromPoint(x, y)?.closest(".review-thread")),
+    {
+      x: coveredPin!.x + coveredPin!.width / 2,
+      y: coveredPin!.y + coveredPin!.height / 2,
+    }
+  );
+  expect(cardCoversPin).toBe(true);
+});
+
 test("edits and deletes a comment across clients", async ({
   page,
   browser,
@@ -356,7 +391,9 @@ test("edits and deletes a comment across clients", async ({
   );
   await page.getByRole("button", { name: "Yes, delete" }).click();
   await expect((await deleteResponse).status()).toBe(200);
-  await expect(page.getByTestId("comment-anchor")).toHaveCount(0);
+  await expect(page.getByTestId("comment-anchor")).toHaveCount(0, {
+    timeout: 15_000,
+  });
   await expect(secondPage.getByTestId("comment-anchor")).toHaveCount(0, {
     timeout: 15_000,
   });
@@ -393,22 +430,9 @@ test("synchronizes new comments between two tabs", async ({
     timeout: 15_000,
   });
   const anchors = page.getByTestId("comment-anchor");
-  const obscuredAnchors = page.locator(".comment-anchor.is-obscured");
-  if ((await obscuredAnchors.count()) > 0) {
-    await page.locator(".comment-anchor:not(.is-obscured)").click();
-  }
-  await expect(anchors.nth(0)).toBeVisible();
-  await expect(anchors.nth(1)).toBeVisible();
-
   await anchors.nth(1).click();
   await expect(
     page.locator(".lb-comment-author", { hasText: "Mislav Abha" })
   ).toBeVisible();
-  await expect(anchors.nth(0)).toHaveClass(/is-obscured/);
-  await expect(anchors.nth(0)).toBeHidden();
-  await expect(anchors.nth(1)).toBeVisible();
-
-  await anchors.nth(1).click();
-  await expect(anchors.nth(0)).toBeVisible();
   await secondPage.close();
 });

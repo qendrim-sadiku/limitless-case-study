@@ -308,12 +308,6 @@ body {
   filter: drop-shadow(0 6px 12px rgb(25 28 45 / 25%));
 }
 
-.comment-anchor.is-obscured {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-
 .comment-anchor .lb-comment-pin {
   border-radius: 999px;
   box-shadow:
