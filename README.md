@@ -1,9 +1,9 @@
 # Image Commenting Case Study
 
-A realtime image-review workspace built with Next.js, React, Liveblocks, and
-TypeScript. Reviewers can place feedback at an exact point on an image, pan and
-zoom the canvas, see changes from other tabs in realtime, and edit their own
-comments.
+I built this as a small collaborative image-review workspace using Next.js,
+React, Liveblocks, and TypeScript. A reviewer can pin feedback to an exact point,
+pan and zoom without losing that anchor, see other people working in real time,
+and edit their own comments.
 
 The optional product-thinking exercise is complete in [RESPONSE.md](RESPONSE.md).
 For a plain-language explanation of the implementation, see
@@ -187,18 +187,16 @@ with the application's signed-in account and authorization rules.
 
 ### Why I added live cursors
 
-Live cursors were not part of the required feature list. I added them because the
-brief described an experience similar to Figma, and Figma's named cursors answer a
-useful collaboration question immediately: who else is here, and where are they
-looking?
+This wasn't in the required feature list. I added it because the brief compared
+the app to Figma, and Figma's named cursors are a simple answer to two useful
+questions: who else is here, and where are they looking?
 
-This also applies the research approach described in Part A. When a customer is
-unavailable, I would study comparable products to find familiar patterns and
-understand their tradeoffs, then decide whether they fit this product instead of
-copying them blindly. Here, I adapted the pattern to Liveblocks Presence, the demo
-reviewer identities, and image-relative coordinates. It is an optional enhancement,
-not a replacement for completing the required commenting, anchoring, pan, and zoom
-behavior first.
+It also gave me a chance to apply the Part A research idea instead of only writing
+about it. When a customer isn't available, I look at comparable products for
+patterns people already understand, then decide whether those patterns actually
+fit. I adapted this one to Liveblocks Presence, the demo reviewer identities, and
+image-relative coordinates. I only added it after the required commenting,
+anchoring, pan, and zoom behavior was working.
 
 ### Comment creation and editing
 
@@ -261,36 +259,37 @@ RESPONSE.md                        Part A product-thinking response
 
 ## AI usage
 
-I used **OpenAI Codex** to inspect the starter, discuss architecture, help write and
-refine the React/TypeScript/CSS, and create Vitest and Playwright tests. I reviewed
-the output rather than treating a passing check or an AI claim as proof that the
-feature was finished.
+I used **OpenAI Codex** to inspect the starter, talk through the architecture, help
+write and refine the React/TypeScript/CSS, and build the Vitest and Playwright
+tests. I didn't treat “the test passed” or “the fix is done” as the end of the
+review. Some of the most useful work happened when I checked those claims.
 
-### What Playwright caught before manual testing
+### What Playwright caught first
 
-The most important automated finding came from Playwright before I found it
-manually: an edit looked correct in the current card, but a second browser still
-received the old Liveblocks text. I moved edit/delete through an ownership-checked
-server endpoint and kept optimistic UI only for immediate feedback. Playwright now
-waits for the server response and verifies the persisted result in another client.
+The best example was comment editing. The card showed the new text, so it looked
+finished, but Playwright opened a second browser and found that Liveblocks still
+had the old value. That happened before I caught it myself. I moved edit and delete
+through an ownership-checked server endpoint, kept the fast optimistic update in
+the current card, and made the test confirm the saved result in another client.
 
-### What manual review caught
+### Where I had to step in
 
-Manual review caught several things the AI-assisted implementation had described
-as fixed but that were still wrong in normal use:
+The browser tests were useful, but they couldn't judge whether the interface
+actually felt right. My own review caught several changes that had been described
+as fixed but still weren't good enough:
 
 - Mobile cards could leave the viewport, collide with their pin, waste text width,
   or use cramped and inconsistent action states.
-- Hiding every other pin solved an overlap mechanically but removed useful review
-  context, so I kept all pins visible and placed only an overlapping pin below the
-  open card.
+- One attempted overlap fix hid every other pin. It solved the screenshot but made
+  the product worse, so I kept all pins visible and moved only an overlapping pin
+  underneath the open card.
 - The first live-cursor test used separate virtual mice and passed, but a real
   three-window test with one physical mouse showed only the last cursor. I kept
   each connected reviewer’s last canvas position and added a regression test that
   switches between three browser windows.
 
-I verified the final result with type checking, formatting, unit tests, browser
-tests, production builds, and manual desktop/mobile review.
+I finished by running type checking, formatting, unit tests, browser tests, and a
+production build, then checking the main flows myself on desktop and mobile.
 
 ## Attribution
 

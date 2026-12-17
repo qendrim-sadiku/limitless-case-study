@@ -1,20 +1,20 @@
 # Code walkthrough
 
-This is the explanation I would use in a live walkthrough. It focuses on the
-decisions behind the code, not just a list of files.
+These are the notes I'd use in a live walkthrough. They explain why I made the
+main decisions, not only where the code lives.
 
 ## The project in one minute
 
-This is a collaborative image-review canvas. A reviewer clicks an exact point on
-an image and attaches a Liveblocks comment to it. The position is saved as a
-percentage of the image instead of a screen pixel, so the pin stays attached when
-the viewport changes, or when the image is panned and zoomed.
+This is a collaborative image-review canvas. A reviewer clicks a point on the
+image and attaches a Liveblocks comment there. I save that position as a percentage
+of the image instead of a screen pixel. That is why the pin stays attached when the
+screen changes or someone pans and zooms.
 
-Liveblocks owns the shared thread data and realtime updates. React owns temporary
-interface state such as the zoom level, current pan offset, an open editor, and a
-delete confirmation. Editing and deleting go through a server route so the secret
-Liveblocks key never reaches the browser and ownership is checked before a change.
-Liveblocks Presence also carries each connected reviewer’s temporary cursor.
+Liveblocks owns the shared comments and realtime updates. React handles temporary
+interface details such as zoom, pan, the open editor, and delete confirmation.
+Edits and deletes go through a server route, which keeps the Liveblocks secret out
+of the browser and checks ownership before changing anything. Liveblocks Presence
+carries the temporary collaborator cursors.
 
 The optional product response is in `RESPONSE.md`. Unit tests cover the coordinate
 rules, and Playwright covers the real browser workflows, including two connected
@@ -103,13 +103,13 @@ which thread should appear on top.
 
 ### Why I added them
 
-The required task did not include live cursors, but the brief used Figma as its
-reference. In Part A, I explain that one way to learn without an available customer
-is to study comparable products, understand why a familiar pattern works, and then
-adapt it rather than copy it. I wanted the implementation to demonstrate that
-thinking. Named cursors make it clear which reviewer is present and what part of the
-canvas they are looking at, so I added them as a focused optional enhancement after
-the core requirements were working.
+The task didn't require live cursors, but it did point to Figma. That reminded me
+how useful named cursors are: without opening a menu, I can see who is present and
+what they're looking at. Part A asks how I'd learn while a customer is unavailable,
+and my answer is partly to study comparable products and understand why a familiar
+pattern works. I wanted the app to show that thinking in practice. I added cursors
+only after the required features were working, and adapted the idea instead of
+trying to copy Figma's whole collaboration model.
 
 ### How they work
 
@@ -201,11 +201,10 @@ real authentication. The server-side ownership boundary would stay the same.
 
 ## What the tests found
 
-The most important Playwright finding was that an early edit looked correct in the
-current card but did not persist to Liveblocks. A second browser still showed the
-old value. The final test waits for the PATCH response and confirms the edited text
-in another page. It also deliberately delays the request to prove that the first
-page updates immediately.
+The most useful Playwright finding was an edit that looked correct in the current
+card but never reached Liveblocks. A second browser still had the old text. The
+final test waits for the PATCH response, checks the saved text in another page, and
+delays the request on purpose to prove that the first page still updates right away.
 
 Playwright also exposed pointer-event problems where Edit/Delete could close the
 popover before the action ran, and a canvas transition that made panning unreliable.
@@ -213,11 +212,11 @@ The suite now checks placement cancellation, empty input, side flipping, zoom
 limits, pan/reset, anchor geometry, mobile bounds, long text, edit/delete, and
 two-page realtime creation and cursor Presence by two named reviewers.
 
-The first cursor test still missed a real usage detail because every Playwright page
-had its own virtual mouse. Manual testing with three browser windows and one physical
-mouse showed that leaving one window cleared its cursor, so only the last reviewer
-remained visible. The final regression switches through three browser windows and
-requires both remote reviewers to remain visible until they disconnect.
+The first cursor test missed something very ordinary: every Playwright page had
+its own virtual mouse, but I only have one real mouse when I test three windows.
+Moving between windows cleared the previous cursor, so only the last reviewer was
+left. I reproduced that manually, changed the behavior, and added a regression that
+switches through three windows and expects both remote reviewers to stay visible.
 
 Manual review caught the visual issues that assertions alone do not judge well:
 cramped spacing, cards colliding with avatars, inconsistent action states, text
