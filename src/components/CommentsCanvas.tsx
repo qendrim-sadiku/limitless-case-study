@@ -1,6 +1,5 @@
 import {
   useErrorListener,
-  useOthers,
   useRoom,
   useSelf,
   useStatus,
@@ -8,7 +7,6 @@ import {
   useUpdateMyPresence,
 } from "@liveblocks/react/suspense";
 import {
-  CSSProperties,
   PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
@@ -19,32 +17,35 @@ import {
 import Image from "next/image";
 import { ChevronDown, ImageOff, Minus, Plus, RotateCcw, X } from "lucide-react";
 import { AnchoredThread } from "./AnchoredThread";
-import { PlaceThreadButton } from "./PlaceThreadButton";
-import { getImageAnchor, projectImageAnchor } from "../canvas";
+import { CollaboratorCursors } from "./CollaboratorCursors";
+import { PlaceThreadButton, useCommentPlacement } from "./PlaceThreadButton";
+import {
+  getImageAnchor,
+  getThreadPlacement,
+  isClick,
+  Point,
+  projectImageAnchor,
+} from "../canvas";
 import { NAMES } from "../database";
-import { getUserColor } from "../user-colors";
+import {
+  CanvasLayout,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  useCanvasViewport,
+} from "../useCanvasViewport";
 
-const MIN_ZOOM = 0.5;
-const MAX_ZOOM = 2.5;
 const ZOOM_STEP = 0.25;
-const VIEWPORT_STORAGE_PREFIX = "limitless:canvas-viewport:";
+/** Approximate size of the new-comment composer, used to pick its side. */
+const COMPOSER_CARD = { width: 300, height: 190 };
+const COMPOSER_GAP = 26;
 
-type Pan = {
-  x: number;
-  y: number;
-};
-
-type PanSession = Pan & {
+type PointerSession = {
+  isDragging: boolean;
   pointerId: number;
-  startX: number;
-  startY: number;
-};
-
-type CanvasLayout = {
-  imageHeight: number;
-  imageWidth: number;
-  viewportHeight: number;
-  viewportWidth: number;
+  start: Point;
+  startPan: Point;
+  /** A thread was open: this press closes it rather than placing a comment. */
+  threadWasOpen: boolean;
 };
 
 type PresenceCursor = Liveblocks["Presence"]["cursor"];
@@ -52,22 +53,31 @@ type PresenceCursor = Liveblocks["Presence"]["cursor"];
 export function CommentsCanvas() {
   const { threads } = useThreads();
   const room = useRoom();
-  const others = useOthers();
-  const currentUserId = useSelf((me) => me.id);
   const updateMyPresence = useUpdateMyPresence();
   const connectionStatus = useStatus();
-  const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState<Pan>({ x: 0, y: 0 });
-  const [restoredRoomId, setRestoredRoomId] = useState<string | null>(null);
   const [isPanning, setIsPanning] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [operationError, setOperationError] = useState<string | null>(null);
   const [canvasLayout, setCanvasLayout] = useState<CanvasLayout | null>(null);
-  const panSession = useRef<PanSession | null>(null);
+  const [lastCreatedThreadId, setLastCreatedThreadId] = useState<string | null>(
+    null
+  );
+  const { reset, setPan, view, zoomTo } = useCanvasViewport(
+    room.id,
+    canvasLayout
+  );
+  const placement = useCommentPlacement();
+  const viewRef = useRef(view);
+  const pointerSession = useRef<PointerSession | null>(null);
+  const openThreadIds = useRef(new Set<string>());
   const pendingCursor = useRef<PresenceCursor>(null);
   const cursorFrame = useRef<number | null>(null);
   const documentRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    viewRef.current = view;
+  }, [view]);
 
   useErrorListener(
     useCallback((error) => {
@@ -86,42 +96,6 @@ export function CommentsCanvas() {
     return () => window.clearTimeout(timeout);
   }, [operationError]);
 
-  useEffect(() => {
-    const fallback = { pan: { x: 0, y: 0 }, zoom: 1 };
-
-    try {
-      const savedValue = window.localStorage.getItem(
-        `${VIEWPORT_STORAGE_PREFIX}${room.id}`
-      );
-      const savedViewport = savedValue
-        ? parseSavedViewport(savedValue)
-        : fallback;
-
-      setPan(savedViewport?.pan ?? fallback.pan);
-      setZoom(savedViewport?.zoom ?? fallback.zoom);
-    } catch {
-      setPan(fallback.pan);
-      setZoom(fallback.zoom);
-    }
-
-    setRestoredRoomId(room.id);
-  }, [room.id]);
-
-  useEffect(() => {
-    if (restoredRoomId !== room.id) {
-      return;
-    }
-
-    try {
-      window.localStorage.setItem(
-        `${VIEWPORT_STORAGE_PREFIX}${room.id}`,
-        JSON.stringify({ pan, zoom })
-      );
-    } catch {
-      // A blocked or full local store should not stop the canvas from working.
-    }
-  }, [pan, restoredRoomId, room.id, zoom]);
-
   useLayoutEffect(() => {
     const documentElement = documentRef.current;
     const viewportElement = viewportRef.current;
@@ -130,19 +104,21 @@ export function CommentsCanvas() {
     }
 
     const updateLayout = () => {
-      const nextLayout = {
+      const viewportBounds = viewportElement.getBoundingClientRect();
+      const nextLayout: CanvasLayout = {
         imageHeight: documentElement.offsetHeight,
         imageWidth: documentElement.offsetWidth,
         viewportHeight: viewportElement.clientHeight,
+        viewportLeft: viewportBounds.left,
+        viewportTop: viewportBounds.top,
         viewportWidth: viewportElement.clientWidth,
       };
 
       setCanvasLayout((currentLayout) =>
         currentLayout &&
-        currentLayout.imageHeight === nextLayout.imageHeight &&
-        currentLayout.imageWidth === nextLayout.imageWidth &&
-        currentLayout.viewportHeight === nextLayout.viewportHeight &&
-        currentLayout.viewportWidth === nextLayout.viewportWidth
+        (Object.keys(nextLayout) as (keyof CanvasLayout)[]).every(
+          (key) => currentLayout[key] === nextLayout[key]
+        )
           ? currentLayout
           : nextLayout
       );
@@ -155,14 +131,32 @@ export function CommentsCanvas() {
     return () => observer.disconnect();
   }, []);
 
-  const updateZoom = useCallback((nextZoom: number) => {
-    setZoom(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextZoom)));
-  }, []);
+  // Ctrl/Cmd + wheel (and trackpad pinch, which browsers report as a wheel
+  // event with ctrlKey) zooms around the cursor. React's onWheel is passive,
+  // so a native listener is needed to stop the browser zooming the page.
+  useEffect(() => {
+    const viewportElement = viewportRef.current;
+    if (!viewportElement) {
+      return;
+    }
 
-  const resetViewport = useCallback(() => {
-    setPan({ x: 0, y: 0 });
-    setZoom(1);
-  }, []);
+    const handleWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) {
+        return;
+      }
+
+      event.preventDefault();
+      const bounds = viewportElement.getBoundingClientRect();
+      const delta = Math.max(-20, Math.min(20, event.deltaY));
+      zoomTo((zoom) => zoom * Math.exp(-delta * 0.01), {
+        x: event.clientX - bounds.left - bounds.width / 2,
+        y: event.clientY - bounds.top - bounds.height / 2,
+      });
+    };
+
+    viewportElement.addEventListener("wheel", handleWheel, { passive: false });
+    return () => viewportElement.removeEventListener("wheel", handleWheel);
+  }, [zoomTo]);
 
   const publishCursor = useCallback(
     (cursor: PresenceCursor) => {
@@ -213,53 +207,128 @@ export function CommentsCanvas() {
     };
   }, [updateMyPresence]);
 
-  const handlePanStart = useCallback(
+  const handleThreadOpenChange = useCallback(
+    (threadId: string, open: boolean) => {
+      if (open) {
+        openThreadIds.current.add(threadId);
+      } else {
+        openThreadIds.current.delete(threadId);
+      }
+    },
+    []
+  );
+
+  // A press on the artwork is either a pan (moved at least
+  // CLICK_MOVE_TOLERANCE px) or a click, which places a new comment there.
+  const handlePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
       if (event.button !== 0) {
         return;
       }
 
       event.currentTarget.setPointerCapture(event.pointerId);
-      panSession.current = {
+      pointerSession.current = {
+        isDragging: false,
         pointerId: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        x: pan.x,
-        y: pan.y,
+        start: { x: event.clientX, y: event.clientY },
+        startPan: viewRef.current.pan,
+        threadWasOpen: openThreadIds.current.size > 0,
       };
-      setIsPanning(true);
     },
-    [pan]
+    []
   );
 
-  const handlePanMove = useCallback(
+  const handlePointerMove = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
-      const session = panSession.current;
+      const session = pointerSession.current;
 
       if (!session || session.pointerId !== event.pointerId) {
         return;
       }
 
+      const current = { x: event.clientX, y: event.clientY };
+      if (!session.isDragging) {
+        if (isClick(session.start, current)) {
+          return;
+        }
+        session.isDragging = true;
+        setIsPanning(true);
+      }
+
       setPan({
-        x: session.x + event.clientX - session.startX,
-        y: session.y + event.clientY - session.startY,
+        x: session.startPan.x + current.x - session.start.x,
+        y: session.startPan.y + current.y - session.start.y,
       });
+    },
+    [setPan]
+  );
+
+  const endPointerSession = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      const session = pointerSession.current;
+      if (!session || session.pointerId !== event.pointerId) {
+        return null;
+      }
+
+      pointerSession.current = null;
+      setIsPanning(false);
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+      return session;
     },
     []
   );
 
-  const handlePanEnd = useCallback(
+  const { placeAt } = placement;
+  const handlePointerUp = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (panSession.current?.pointerId !== event.pointerId) {
+      const session = endPointerSession(event);
+
+      if (
+        !session ||
+        session.isDragging ||
+        session.threadWasOpen ||
+        imageError
+      ) {
         return;
       }
 
-      panSession.current = null;
-      setIsPanning(false);
-      event.currentTarget.releasePointerCapture(event.pointerId);
+      const bounds = documentRef.current?.getBoundingClientRect();
+      const anchor = bounds
+        ? getImageAnchor({ x: event.clientX, y: event.clientY }, bounds)
+        : null;
+      if (anchor) {
+        placeAt(anchor);
+      }
     },
-    []
+    [endPointerSession, imageError, placeAt]
   );
+
+  const pendingAnchor =
+    placement.placement.mode === "placed" ? placement.placement.anchor : null;
+  const pendingScreenPosition =
+    pendingAnchor && canvasLayout
+      ? projectImageAnchor(pendingAnchor, {
+          ...canvasLayout,
+          panX: view.pan.x,
+          panY: view.pan.y,
+          zoom: view.zoom,
+        })
+      : null;
+  const composerPlacement =
+    pendingAnchor && pendingScreenPosition && canvasLayout
+      ? getThreadPlacement({
+          anchorX: pendingAnchor.x,
+          card: COMPOSER_CARD,
+          gap: COMPOSER_GAP,
+          screen: pendingScreenPosition,
+          viewport: {
+            height: canvasLayout.viewportHeight,
+            width: canvasLayout.viewportWidth,
+          },
+        })
+      : ({ side: "right", align: "start" } as const);
 
   return (
     <div className="canvas-shell">
@@ -269,7 +338,7 @@ export function CommentsCanvas() {
           <h1>Campaign direction</h1>
         </div>
         <div className="canvas-header-actions">
-          <p className="canvas-hint">Place feedback directly on the artwork</p>
+          <p className="canvas-hint">Click the artwork to leave feedback</p>
           <ConnectionStatus status={connectionStatus} />
         </div>
       </header>
@@ -286,15 +355,16 @@ export function CommentsCanvas() {
 
         <div
           className="canvas-document"
+          data-image-error={imageError || undefined}
           data-panning={isPanning || undefined}
           data-testid="artwork"
-          onPointerCancel={handlePanEnd}
-          onPointerDown={handlePanStart}
-          onPointerMove={handlePanMove}
-          onPointerUp={handlePanEnd}
+          onPointerCancel={endPointerSession}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
           ref={documentRef}
           style={{
-            transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px)) scale(${zoom})`,
+            transform: `translate(calc(-50% + ${view.pan.x}px), calc(-50% + ${view.pan.y}px)) scale(${view.zoom})`,
           }}
         >
           <Image
@@ -313,83 +383,52 @@ export function CommentsCanvas() {
             <div className="image-error" role="alert">
               <ImageOff aria-hidden size={28} />
               <strong>Artwork unavailable</strong>
-              <span>Refresh the page to try loading the image again.</span>
+              <span>
+                Comments are paused until it loads. Refresh the page to try
+                again.
+              </span>
             </div>
           ) : null}
         </div>
 
         <div className="comments-layer">
           {canvasLayout
-            ? threads.map((thread) => (
-                <AnchoredThread
-                  key={thread.id}
-                  position={projectImageAnchor(
-                    { x: thread.metadata.x, y: thread.metadata.y },
-                    {
-                      ...canvasLayout,
-                      panX: pan.x,
-                      panY: pan.y,
-                      zoom,
-                    }
-                  )}
-                  thread={thread}
-                />
-              ))
-            : null}
-        </div>
-
-        <div aria-hidden className="collaborator-cursors">
-          {canvasLayout
-            ? others.map((other) => {
-                const cursor = other.presence.cursor;
-                if (!cursor || other.id === currentUserId) {
-                  return null;
-                }
-
-                const position =
-                  cursor.space === "image"
-                    ? projectImageAnchor(cursor, {
-                        ...canvasLayout,
-                        panX: pan.x,
-                        panY: pan.y,
-                        zoom,
-                      })
-                    : {
-                        x: cursor.x * canvasLayout.viewportWidth,
-                        y: cursor.y * canvasLayout.viewportHeight,
-                      };
-                const userId = other.id || `connection-${other.connectionId}`;
-                const color = getUserColor(userId);
+            ? threads.map((thread) => {
+                const position = projectImageAnchor(
+                  { x: thread.metadata.x, y: thread.metadata.y },
+                  {
+                    ...canvasLayout,
+                    panX: view.pan.x,
+                    panY: view.pan.y,
+                    zoom: view.zoom,
+                  }
+                );
 
                 return (
-                  <div
-                    className="collaborator-cursor"
-                    data-space={cursor.space}
-                    data-testid="collaborator-cursor"
-                    key={other.connectionId}
-                    style={
-                      {
-                        "--cursor-color": color.accent,
-                        left: position.x,
-                        top: position.y,
-                      } as CSSProperties
-                    }
-                  >
-                    <svg aria-hidden viewBox="0 0 24 30">
-                      <path d="M2.1 2.3 21 15.1l-8.1 1.7-4.5 7.5z" />
-                    </svg>
-                    <span>{other.info?.name || "Collaborator"}</span>
-                  </div>
+                  <AnchoredThread
+                    defaultOpen={thread.id === lastCreatedThreadId}
+                    key={thread.id}
+                    onOpenChange={handleThreadOpenChange}
+                    thread={thread}
+                    viewportHeight={canvasLayout.viewportHeight}
+                    viewportWidth={canvasLayout.viewportWidth}
+                    x={position.x}
+                    y={position.y}
+                  />
                 );
               })
             : null}
         </div>
 
+        {canvasLayout ? (
+          <CollaboratorCursors layout={canvasLayout} view={view} />
+        ) : null}
+
         <div className="canvas-controls" aria-label="Canvas zoom controls">
           <button
             aria-label="Zoom out"
-            disabled={zoom <= MIN_ZOOM}
-            onClick={() => updateZoom(zoom - ZOOM_STEP)}
+            disabled={view.zoom <= MIN_ZOOM}
+            onClick={() => zoomTo((zoom) => zoom - ZOOM_STEP)}
             type="button"
           >
             <Minus aria-hidden size={17} />
@@ -397,23 +436,37 @@ export function CommentsCanvas() {
           <button
             aria-label="Reset canvas view"
             className="zoom-value"
-            onClick={resetViewport}
+            onClick={reset}
             type="button"
           >
             <RotateCcw aria-hidden size={13} />
-            {Math.round(zoom * 100)}%
+            {Math.round(view.zoom * 100)}%
           </button>
           <button
             aria-label="Zoom in"
-            disabled={zoom >= MAX_ZOOM}
-            onClick={() => updateZoom(zoom + ZOOM_STEP)}
+            disabled={view.zoom >= MAX_ZOOM}
+            onClick={() => zoomTo((zoom) => zoom + ZOOM_STEP)}
             type="button"
           >
             <Plus aria-hidden size={17} />
           </button>
         </div>
 
-        <PlaceThreadButton documentRef={documentRef} />
+        <PlaceThreadButton
+          composerPlacement={composerPlacement}
+          composerPosition={
+            pendingScreenPosition && canvasLayout
+              ? {
+                  x: canvasLayout.viewportLeft + pendingScreenPosition.x,
+                  y: canvasLayout.viewportTop + pendingScreenPosition.y,
+                }
+              : null
+          }
+          controller={placement}
+          disabled={imageError}
+          documentRef={documentRef}
+          onCreated={setLastCreatedThreadId}
+        />
 
         {operationError ? (
           <div className="operation-error" role="alert">
@@ -430,33 +483,6 @@ export function CommentsCanvas() {
       </div>
     </div>
   );
-}
-
-function parseSavedViewport(value: string): { pan: Pan; zoom: number } | null {
-  try {
-    const saved = JSON.parse(value) as {
-      pan?: { x?: unknown; y?: unknown };
-      zoom?: unknown;
-    };
-
-    if (
-      typeof saved.pan?.x !== "number" ||
-      !Number.isFinite(saved.pan.x) ||
-      typeof saved.pan.y !== "number" ||
-      !Number.isFinite(saved.pan.y) ||
-      typeof saved.zoom !== "number" ||
-      !Number.isFinite(saved.zoom)
-    ) {
-      return null;
-    }
-
-    return {
-      pan: { x: saved.pan.x, y: saved.pan.y },
-      zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, saved.zoom)),
-    };
-  } catch {
-    return null;
-  }
 }
 
 function DemoUserSwitcher() {

@@ -92,7 +92,7 @@ test("loads a responsive collaborative workspace", async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByLabel("Canvas zoom controls")).toBeVisible();
   await expect(
-    page.getByText("Place feedback directly on the artwork")
+    page.getByText("Click the artwork to leave feedback")
   ).toBeHidden();
   await expect(page.getByText("Reviewing as", { exact: true })).toBeVisible();
   const reviewerControl = await page
@@ -618,4 +618,137 @@ test("keeps multiple reviewers visible while switching browser windows", async (
 
   await secondReviewer.close();
   await thirdReviewer.close();
+});
+
+test("places a comment with a plain click but never after a pan", async ({
+  page,
+}) => {
+  await openReview(page);
+  const artwork = page.getByTestId("artwork");
+  const composer = page.getByRole("textbox", { name: "New comment" });
+  const bounds = await artwork.boundingBox();
+  expect(bounds).not.toBeNull();
+  const point = {
+    x: bounds!.x + bounds!.width * 0.3,
+    y: bounds!.y + bounds!.height * 0.3,
+  };
+
+  // A drag pans the canvas and must not open the composer.
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  await page.mouse.move(point.x + 60, point.y + 30, { steps: 5 });
+  await page.mouse.up();
+  await expect(artwork).toHaveAttribute("style", /60px.*30px/);
+  await expect(composer).toHaveCount(0);
+
+  // A plain click places the composer without pressing "Comment" first.
+  const moved = await artwork.boundingBox();
+  await page.mouse.click(
+    moved!.x + moved!.width * 0.3,
+    moved!.y + moved!.height * 0.3
+  );
+  await expect(composer).toBeVisible();
+  await composer.fill("Placed with a click");
+  await page.getByRole("button", { name: "Post comment" }).click();
+  await expect(
+    page.getByText("Placed with a click", { exact: true })
+  ).toBeVisible({ timeout: 15_000 });
+
+  const anchor = page.getByTestId("comment-anchor");
+  expect(Number(await anchor.getAttribute("data-anchor-x"))).toBeCloseTo(
+    0.3,
+    2
+  );
+  expect(Number(await anchor.getAttribute("data-anchor-y"))).toBeCloseTo(
+    0.3,
+    2
+  );
+
+  // With a thread open, clicking the artwork only closes the thread.
+  await page.mouse.click(
+    moved!.x + moved!.width * 0.6,
+    moved!.y + moved!.height * 0.6
+  );
+  await expect(
+    page.getByText("Placed with a click", { exact: true })
+  ).toBeHidden();
+  await expect(composer).toHaveCount(0);
+});
+
+test("zooms around the viewport centre and keeps the image reachable", async ({
+  page,
+}) => {
+  await openReview(page);
+  const artwork = page.getByTestId("artwork");
+  const bounds = await artwork.boundingBox();
+  expect(bounds).not.toBeNull();
+  const start = {
+    x: bounds!.x + bounds!.width * 0.5,
+    y: bounds!.y + bounds!.height * 0.5,
+  };
+
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 40, start.y + 20, { steps: 4 });
+  await page.mouse.up();
+  await expect(artwork).toHaveAttribute("style", /40px.*20px.*scale\(1\)/);
+
+  // Zooming to 200% around the viewport centre doubles the pan.
+  for (let index = 0; index < 4; index += 1) {
+    await page.getByRole("button", { name: "Zoom in" }).click();
+  }
+  await expect(artwork).toHaveAttribute("style", /80px.*40px.*scale\(2\)/);
+
+  await page.getByRole("button", { name: "Reset canvas view" }).click();
+
+  // A huge drag cannot push the image completely out of the viewport.
+  const resetBounds = await artwork.boundingBox();
+  const from = {
+    x: resetBounds!.x + resetBounds!.width * 0.5,
+    y: resetBounds!.y + resetBounds!.height * 0.5,
+  };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 3000, from.y, { steps: 6 });
+  await page.mouse.up();
+
+  const viewport = await page
+    .getByLabel("Collaborative image canvas")
+    .boundingBox();
+  const dragged = await artwork.boundingBox();
+  expect(dragged!.x).toBeLessThanOrEqual(viewport!.x + viewport!.width - 79);
+});
+
+test("opens threads upwards near the bottom of the canvas", async ({
+  page,
+}) => {
+  await openReview(page);
+  const artworkLocator = page.getByTestId("artwork");
+  const initialHeight = (await artworkLocator.boundingBox())!.height;
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect(
+    page.getByRole("button", { name: "Reset canvas view" })
+  ).toHaveText("150%");
+  await expect
+    .poll(async () => (await artworkLocator.boundingBox())!.height)
+    .toBeCloseTo(initialHeight * 1.5, 0);
+
+  const artwork = await artworkLocator.boundingBox();
+  const viewport = await page
+    .getByLabel("Collaborative image canvas")
+    .boundingBox();
+  // Click just above the bottom edge of the visible canvas.
+  await page.mouse.click(
+    artwork!.x + artwork!.width * 0.3,
+    viewport!.y + viewport!.height - 60
+  );
+  await expect(page.locator(".pending-comment")).toHaveAttribute(
+    "data-align",
+    "end"
+  );
+  const composer = await page.locator(".new-comment-composer").boundingBox();
+  expect(composer!.y + composer!.height).toBeLessThanOrEqual(
+    viewport!.y + viewport!.height
+  );
 });

@@ -49,6 +49,7 @@ body {
   width: 100vw;
   height: 100dvh;
   overflow: hidden;
+  overflow: clip;
 }
 
 .canvas-header {
@@ -240,6 +241,9 @@ body {
   flex: 1;
   min-height: 0;
   overflow: hidden;
+  /* clip (unlike hidden) is not a scroll container, so focusing the composer
+     can never scroll the canvas and shift the artwork away from its pins. */
+  overflow: clip;
   background-color: var(--canvas-background);
   background-image:
     radial-gradient(circle at 50% 35%, rgb(255 255 255 / 72%), transparent 50%),
@@ -698,6 +702,18 @@ body {
 
 .pending-comment[data-side="left"] .new-comment-composer {
   right: 26px;
+}
+
+/* Near the bottom of the canvas the composer grows upwards from the pin. */
+@media (min-width: 721px) {
+  .pending-comment[data-align="end"] .new-comment-composer {
+    top: auto;
+    bottom: -16px;
+  }
+}
+
+.canvas-document[data-image-error] {
+  cursor: default;
 }
 
 .new-comment-composer label {
