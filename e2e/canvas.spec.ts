@@ -675,48 +675,113 @@ test("places a comment with a plain click but never after a pan", async ({
   await expect(composer).toHaveCount(0);
 });
 
-test("zooms around the viewport centre and keeps the image reachable", async ({
+async function artworkCentre(page: Page) {
+  const box = await page.getByTestId("artwork").boundingBox();
+  expect(box).not.toBeNull();
+  return {
+    x: box!.x + box!.width / 2,
+    y: box!.y + box!.height / 2,
+    width: box!.width,
+  };
+}
+
+async function dragArtwork(page: Page, dx: number, dy: number, steps = 20) {
+  // Start from the part of the artwork that is actually on screen.
+  const centre = await artworkCentre(page);
+  const viewport = await page
+    .getByLabel("Collaborative image canvas")
+    .boundingBox();
+  const start = {
+    x: Math.min(
+      viewport!.x + viewport!.width - 40,
+      Math.max(viewport!.x + 40, centre.x)
+    ),
+    y: Math.min(
+      viewport!.y + viewport!.height - 40,
+      Math.max(viewport!.y + 40, centre.y)
+    ),
+  };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + dx, start.y + dy, { steps });
+  await page.mouse.up();
+}
+
+test("pans the artwork 1:1 with the pointer", async ({ page }) => {
+  await openReview(page);
+  await createComment(page, { text: "Pan anchor", x: 0.62, y: 0.4 });
+  await page.keyboard.press("Escape");
+  const before = await artworkCentre(page);
+  const pinBefore = await relativeAnchorPosition(page);
+
+  await dragArtwork(page, 200, 0);
+  await expect
+    .poll(async () => Math.abs((await artworkCentre(page)).x - before.x - 200))
+    .toBeLessThanOrEqual(5);
+  const afterX = await artworkCentre(page);
+  expect(Math.abs(afterX.x - before.x - 200)).toBeLessThanOrEqual(5);
+  expect(Math.abs(afterX.y - before.y)).toBeLessThanOrEqual(5);
+
+  // A fast, few-step drag must also land exactly where the pointer stopped.
+  await dragArtwork(page, -150, 90, 3);
+  const afterXY = await artworkCentre(page);
+  expect(Math.abs(afterXY.x - afterX.x + 150)).toBeLessThanOrEqual(5);
+  expect(Math.abs(afterXY.y - afterX.y - 90)).toBeLessThanOrEqual(5);
+
+  // Panning never creates a comment, and the pin stays on its anchor.
+  await expect(page.getByRole("textbox", { name: "New comment" })).toHaveCount(
+    0
+  );
+  await expect(page.getByTestId("comment-anchor")).toHaveCount(1);
+  const pinAfter = await relativeAnchorPosition(page);
+  expect(pinAfter.x).toBeCloseTo(pinBefore.x, 2);
+  expect(pinAfter.y).toBeCloseTo(pinBefore.y, 2);
+});
+
+test("zoom buttons keep the image centre still and pins anchored", async ({
   page,
 }) => {
   await openReview(page);
-  const artwork = page.getByTestId("artwork");
-  const bounds = await artwork.boundingBox();
-  expect(bounds).not.toBeNull();
-  const start = {
-    x: bounds!.x + bounds!.width * 0.5,
-    y: bounds!.y + bounds!.height * 0.5,
-  };
+  await createComment(page, { text: "Zoom anchor", x: 0.3, y: 0.6 });
+  await page.keyboard.press("Escape");
+  await dragArtwork(page, 120, -60);
+  const reset = page.getByRole("button", { name: "Reset canvas view" });
+  const centre = await artworkCentre(page);
+  const pin = await relativeAnchorPosition(page);
 
-  await page.mouse.move(start.x, start.y);
-  await page.mouse.down();
-  await page.mouse.move(start.x + 40, start.y + 20, { steps: 4 });
-  await page.mouse.up();
-  await expect(artwork).toHaveAttribute("style", /40px.*20px.*scale\(1\)/);
-
-  // Zooming to 200% around the viewport centre doubles the pan.
-  for (let index = 0; index < 4; index += 1) {
-    await page.getByRole("button", { name: "Zoom in" }).click();
+  for (const [button, label] of [
+    ["Zoom in", "125%"],
+    ["Zoom in", "150%"],
+    ["Zoom out", "125%"],
+    ["Zoom out", "100%"],
+    ["Zoom out", "75%"],
+  ] as const) {
+    await page.getByRole("button", { name: button }).click();
+    await expect(reset).toHaveText(label);
+    const next = await artworkCentre(page);
+    expect(Math.abs(next.x - centre.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(next.y - centre.y)).toBeLessThanOrEqual(1);
+    const nextPin = await relativeAnchorPosition(page);
+    expect(nextPin.x).toBeCloseTo(pin.x, 2);
+    expect(nextPin.y).toBeCloseTo(pin.y, 2);
   }
-  await expect(artwork).toHaveAttribute("style", /80px.*40px.*scale\(2\)/);
+});
 
-  await page.getByRole("button", { name: "Reset canvas view" }).click();
-
-  // A huge drag cannot push the image completely out of the viewport.
-  const resetBounds = await artwork.boundingBox();
-  const from = {
-    x: resetBounds!.x + resetBounds!.width * 0.5,
-    y: resetBounds!.y + resetBounds!.height * 0.5,
-  };
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(from.x + 3000, from.y, { steps: 6 });
-  await page.mouse.up();
+test("keeps part of the image in view after a huge drag", async ({ page }) => {
+  await openReview(page);
+  await dragArtwork(page, 3000, 0, 6);
 
   const viewport = await page
     .getByLabel("Collaborative image canvas")
     .boundingBox();
-  const dragged = await artwork.boundingBox();
+  const dragged = await page.getByTestId("artwork").boundingBox();
   expect(dragged!.x).toBeLessThanOrEqual(viewport!.x + viewport!.width - 79);
+
+  // Dragging back works immediately, so the clamp never traps the image.
+  const before = await artworkCentre(page);
+  await dragArtwork(page, -200, 0);
+  const after = await artworkCentre(page);
+  expect(Math.abs(after.x - before.x + 200)).toBeLessThanOrEqual(5);
 });
 
 test("opens threads upwards near the bottom of the canvas", async ({

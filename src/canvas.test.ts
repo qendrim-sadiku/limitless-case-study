@@ -155,6 +155,14 @@ describe("zoomAroundPoint", () => {
     });
   });
 
+  it("leaves the pan unchanged when zooming around the image centre", () => {
+    // The image centre sits at `pan` relative to the viewport centre, so using
+    // it as the focus is what the zoom buttons do: no sideways jump.
+    expect(
+      zoomAroundPoint({ x: 120, y: -60 }, 1, 1.5, { x: 120, y: -60 })
+    ).toEqual({ x: 120, y: -60 });
+  });
+
   it("keeps the image pixel under the cursor fixed", () => {
     const projection = {
       imageHeight: 400,
@@ -198,6 +206,14 @@ describe("clampPan", () => {
 
   it("leaves a pan that keeps the image visible untouched", () => {
     expect(clampPan({ x: 120, y: -90 }, layout)).toEqual({ x: 120, y: -90 });
+  });
+
+  it("uses the scaled image size for the limits", () => {
+    // At 2x: 500 + 600 - 80 = 1020 horizontally, 400 + 400 - 80 = 720 vertically.
+    expect(clampPan({ x: 5000, y: 5000 }, { ...layout, zoom: 2 })).toEqual({
+      x: 1020,
+      y: 720,
+    });
   });
 
   it("stops the image from leaving the viewport", () => {
