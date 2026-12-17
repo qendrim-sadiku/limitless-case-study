@@ -242,35 +242,22 @@ write React/TypeScript and CSS, and create the Vitest and Playwright coverage. I
 kept the decisions explainable and verified every change with type checking,
 formatting, unit tests, and browser tests.
 
-Playwright caught several problems that a visual happy-path check missed: the
-starter composer could remain disabled during connection startup; an edit could
-look successful without being persisted; Edit/Delete pointer events could close
-the popover before completing; a canvas transition could interfere with panning;
-and narrow cards could clip long comments without offering Show more. The final
-tests delay the PATCH request to verify immediate edit feedback, open a second
-browser page to verify persistence and deletion, and check mobile bounds, anchor
-geometry, author-color matching, and expanded text.
+The main corrections were:
 
-After the first working version, I made **21 explicit correction requests** during
-manual review. Several messages repeated the same unresolved problem, so the main
-themes were: mobile cards touching or leaving the viewport; cards overlapping pins
-or avatars; Edit/Delete not completing or failing to reset after closing; author
-and “edited” labels being truncated; long text being clipped, indented, or leaving
-half-empty lines; missing Show more behavior; inconsistent spacing, typography,
-hover states, and confirmation buttons; and raster avatars becoming soft while
-zooming. I changed the responsive projection and collision spacing, measured
-rendered overflow instead of guessing from character count, allowed unusually long
-tokens and the editor to use the full card width, unified all action states, and
-moved pins into an unscaled overlay so avatars remain sharp.
+- Playwright caught an edit that looked successful locally but was not persisted
+  for a second browser.
+- Playwright exposed pointer-event failures in Edit/Delete and a canvas transition
+  that interfered with panning.
+- Mobile review found cards leaving the viewport or colliding with their pins.
+- Long comments needed measured Show more behavior and better wrapping for long
+  unbroken text.
+- Edit, delete, save, and confirmation states needed consistent spacing and button
+  behavior.
+- Avatar pins had to move outside the scaled canvas to remain sharp while zooming.
 
-The most important distinction was between automated and human review. Playwright
-caught functional regressions such as an edit that appeared locally but was not
-persisted in a second browser, pointer-event failures, and a canvas transition that
-interfered with panning. My screenshot review caught the CSS and interaction-quality
-problems that were technically functional but visually poor. One important AI
-mistake was optimizing for compactness too aggressively; repeated visual review
-showed that “inside the viewport” was not enough if the card still felt cramped,
-detached from its pin, or inconsistent with the other controls.
+One thing the AI got wrong was treating “compact” as automatically good UI. Manual
+review showed that a technically responsive card could still feel cramped or
+detached, so I increased spacing and simplified the interaction states.
 
 ## Attribution
 
