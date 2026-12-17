@@ -251,14 +251,26 @@ tests delay the PATCH request to verify immediate edit feedback, open a second
 browser page to verify persistence and deletion, and check mobile bounds, anchor
 geometry, author-color matching, and expanded text.
 
-Manual review caught the smaller design details: mobile cards touching the screen
-edge, the pin overlapping its card, truncated author and “edited” labels, unused
-avatar indentation, cramped editing, and inconsistent confirmation buttons. I
-changed the responsive positioning, measured rendered overflow instead of using a
-character-count guess, let content use the full card width, and unified all action
-states. One important AI mistake was initially optimizing for compactness too
-aggressively; the screenshots showed that the result was technically responsive
-but not comfortable to use, so I increased spacing and simplified the edit state.
+After the first working version, I made **21 explicit correction requests** during
+manual review. Several messages repeated the same unresolved problem, so the main
+themes were: mobile cards touching or leaving the viewport; cards overlapping pins
+or avatars; Edit/Delete not completing or failing to reset after closing; author
+and “edited” labels being truncated; long text being clipped, indented, or leaving
+half-empty lines; missing Show more behavior; inconsistent spacing, typography,
+hover states, and confirmation buttons; and raster avatars becoming soft while
+zooming. I changed the responsive projection and collision spacing, measured
+rendered overflow instead of guessing from character count, allowed unusually long
+tokens and the editor to use the full card width, unified all action states, and
+moved pins into an unscaled overlay so avatars remain sharp.
+
+The most important distinction was between automated and human review. Playwright
+caught functional regressions such as an edit that appeared locally but was not
+persisted in a second browser, pointer-event failures, and a canvas transition that
+interfered with panning. My screenshot review caught the CSS and interaction-quality
+problems that were technically functional but visually poor. One important AI
+mistake was optimizing for compactness too aggressively; repeated visual review
+showed that “inside the viewport” was not enough if the card still felt cramped,
+detached from its pin, or inconsistent with the other controls.
 
 ## Attribution
 
