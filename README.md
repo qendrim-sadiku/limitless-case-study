@@ -155,10 +155,16 @@ normalizedX = (pointerX - imageLeft) / imageWidth
 normalizedY = (pointerY - imageTop) / imageHeight
 ```
 
-Rendering reverses that calculation with percentage positioning. Because the
-image and comment layer share one transformed parent, pan and zoom move them
-together. Pins receive the inverse zoom scale so the controls stay readable
-instead of growing with the artwork.
+Rendering projects each normalized anchor into an unscaled viewport overlay:
+
+```text
+screenX = viewportCenterX + panX + (x - 0.5) * imageWidth * zoom
+screenY = viewportCenterY + panY + (y - 0.5) * imageHeight * zoom
+```
+
+The artwork can therefore transform independently while pins remain native-size
+UI elements. This avoids scaling and counter-scaling raster avatars, which would
+make them look soft or pixelated, while preserving their exact image anchors.
 
 The coordinate conversion and the 70% horizontal flip threshold live in
 `src/canvas.ts`, separate from React, so the difficult geometry is covered by
