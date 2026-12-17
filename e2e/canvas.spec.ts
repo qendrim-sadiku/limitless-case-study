@@ -74,6 +74,13 @@ test("loads a responsive collaborative workspace", async ({ page }) => {
   await expect(
     page.getByText("Place feedback directly on the artwork")
   ).toBeHidden();
+  await expect(page.getByText("Reviewing as", { exact: true })).toBeVisible();
+  const reviewerControl = await page
+    .locator(".demo-user-switcher")
+    .boundingBox();
+  expect(reviewerControl).not.toBeNull();
+  expect(reviewerControl!.x).toBeGreaterThanOrEqual(0);
+  expect(reviewerControl!.x + reviewerControl!.width).toBeLessThanOrEqual(390);
 
   const viewport = await page
     .getByLabel("Collaborative image canvas")
@@ -118,6 +125,13 @@ test("loads a responsive collaborative workspace", async ({ page }) => {
   await expect(
     page.locator(".lb-comment-author", { hasText: "Charlie Layne" })
   ).toBeVisible();
+  expect(
+    Number(
+      await page
+        .locator(".review-thread")
+        .evaluate((node) => getComputedStyle(node).zIndex)
+    )
+  ).toBeGreaterThan(100);
   expect(
     await page
       .locator(".lb-comment-content")
@@ -378,9 +392,23 @@ test("synchronizes new comments between two tabs", async ({
   await expect(page.getByTestId("comment-anchor")).toHaveCount(2, {
     timeout: 15_000,
   });
-  await page.getByTestId("comment-anchor").nth(1).click();
+  const anchors = page.getByTestId("comment-anchor");
+  const obscuredAnchors = page.locator(".comment-anchor.is-obscured");
+  if ((await obscuredAnchors.count()) > 0) {
+    await page.locator(".comment-anchor:not(.is-obscured)").click();
+  }
+  await expect(anchors.nth(0)).toBeVisible();
+  await expect(anchors.nth(1)).toBeVisible();
+
+  await anchors.nth(1).click();
   await expect(
     page.locator(".lb-comment-author", { hasText: "Mislav Abha" })
   ).toBeVisible();
+  await expect(anchors.nth(0)).toHaveClass(/is-obscured/);
+  await expect(anchors.nth(0)).toBeHidden();
+  await expect(anchors.nth(1)).toBeVisible();
+
+  await anchors.nth(1).click();
+  await expect(anchors.nth(0)).toBeVisible();
   await secondPage.close();
 });

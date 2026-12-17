@@ -13,7 +13,7 @@ import {
   useState,
 } from "react";
 import Image from "next/image";
-import { ImageOff, Minus, Plus, RotateCcw, X } from "lucide-react";
+import { ChevronDown, ImageOff, Minus, Plus, RotateCcw, X } from "lucide-react";
 import { AnchoredThread } from "./AnchoredThread";
 import { PlaceThreadButton } from "./PlaceThreadButton";
 import { projectImageAnchor } from "../canvas";
@@ -49,6 +49,7 @@ export function CommentsCanvas() {
   const [isPanning, setIsPanning] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [operationError, setOperationError] = useState<string | null>(null);
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [canvasLayout, setCanvasLayout] = useState<CanvasLayout | null>(null);
   const panSession = useRef<PanSession | null>(null);
   const documentRef = useRef<HTMLDivElement>(null);
@@ -112,6 +113,15 @@ export function CommentsCanvas() {
     setPan({ x: 0, y: 0 });
     setZoom(1);
   }, []);
+
+  const handleThreadOpenChange = useCallback(
+    (threadId: string, open: boolean) => {
+      setActiveThreadId((currentThreadId) =>
+        open ? threadId : currentThreadId === threadId ? null : currentThreadId
+      );
+    },
+    []
+  );
 
   const handlePanStart = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -218,7 +228,11 @@ export function CommentsCanvas() {
           {canvasLayout
             ? threads.map((thread) => (
                 <AnchoredThread
+                  isObscured={
+                    activeThreadId !== null && activeThreadId !== thread.id
+                  }
                   key={thread.id}
+                  onOpenChange={handleThreadOpenChange}
                   position={projectImageAnchor(
                     { x: thread.metadata.x, y: thread.metadata.y },
                     {
@@ -283,11 +297,17 @@ export function CommentsCanvas() {
 
 function DemoUserSwitcher() {
   const currentUserId = useSelf((me) => me.id);
+  const currentUserInfo = useSelf((me) => me.info);
   const currentUserIndex = Number(currentUserId.replace("user-", ""));
 
   return (
     <label className="demo-user-switcher">
-      <span>Reviewing as</span>
+      <img alt="" src={currentUserInfo.avatar} />
+      <span className="demo-user-copy">
+        <span>Reviewing as</span>
+        <strong>{currentUserInfo.name}</strong>
+      </span>
+      <ChevronDown aria-hidden size={15} />
       <select
         aria-label="Demo reviewer"
         onChange={(event) => {

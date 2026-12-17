@@ -31,6 +31,8 @@ import { getThreadSide } from "../canvas";
 import { useMaxZIndex } from "../hooks";
 
 type AnchoredThreadProps = {
+  isObscured: boolean;
+  onOpenChange: (threadId: string, open: boolean) => void;
   position: { x: number; y: number };
   thread: ThreadData;
 };
@@ -131,7 +133,12 @@ function ReviewComment(props: CommentProps) {
   );
 }
 
-export function AnchoredThread({ position, thread }: AnchoredThreadProps) {
+export function AnchoredThread({
+  isObscured,
+  onOpenChange,
+  position,
+  thread,
+}: AnchoredThreadProps) {
   const defaultOpen = useMemo(() => {
     return Number(new Date()) - Number(new Date(thread.createdAt)) <= 100;
   }, [thread]);
@@ -158,6 +165,12 @@ export function AnchoredThread({ position, thread }: AnchoredThreadProps) {
   const currentZIndex = isOpen ? maxZIndex + 1 : thread.metadata.zIndex || 0;
   const canEdit = firstComment?.userId === currentUserId;
   const threadColor = getCommentColor(firstComment?.userId || thread.id);
+
+  useEffect(() => {
+    if (defaultOpen) {
+      onOpenChange(thread.id, true);
+    }
+  }, [defaultOpen, onOpenChange, thread.id]);
 
   useEffect(() => {
     if (!firstComment) {
@@ -267,6 +280,7 @@ export function AnchoredThread({ position, thread }: AnchoredThreadProps) {
 
   const handleOpenChange = (open: boolean) => {
     setIsOpen(open);
+    onOpenChange(thread.id, open);
 
     if (!open) {
       setIsEditing(false);
@@ -434,7 +448,7 @@ export function AnchoredThread({ position, thread }: AnchoredThreadProps) {
         thread={thread}
       >
         <div
-          className="comment-anchor"
+          className={`comment-anchor ${isObscured ? "is-obscured" : ""}`}
           data-anchor-x={thread.metadata.x}
           data-anchor-y={thread.metadata.y}
           data-side={side}
