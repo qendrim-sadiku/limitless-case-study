@@ -38,6 +38,25 @@ For a plain-language explanation of the implementation, see
 - Verify the coordinate logic with Vitest and complete browser workflows with
   Playwright.
 
+## Screenshots
+
+Pins on the artwork, each in its author's colour, with another reviewer's live
+cursor:
+
+![Canvas with comment pins](docs/screenshots/1-canvas-with-pins.png)
+
+A thread near the right edge of the image opens inwards:
+
+![Open comment thread](docs/screenshots/2-open-thread.png)
+
+Clicking the artwork opens the new-comment box at that spot:
+
+![New comment composer](docs/screenshots/3-new-comment.png)
+
+Zoomed to 150% and panned, the pins stay on the same details:
+
+![Zoomed and panned canvas](docs/screenshots/4-zoomed-and-panned.png)
+
 ## Tech stack
 
 - Next.js 16 App Router and React 19
@@ -295,6 +314,28 @@ RESPONSE.md                        Part A product-thinking response
   attachments, moderation, and room administration are outside this case study.
 - Playwright creates isolated remote test rooms rather than deleting shared data,
   avoiding destructive cleanup during concurrent test runs.
+
+## Known limitations and what I'd add next
+
+This is a case-study version. If I were building it as a full feature, I would
+add:
+
+- **Keyboard access for new comments.** Placing a comment needs a mouse or
+  touch click; there is no keyboard-only way to choose a spot yet.
+- **Pinch zoom on phones.** Touch devices can pan and use the zoom buttons, but
+  two-finger pinch zoom isn't supported (Ctrl/Cmd + wheel zoom works on desktop).
+- **Replies and resolving.** Threads hold a single comment. Replies, resolving
+  threads and reactions are turned off.
+- **Real sign-in and permissions.** The "Reviewing as" picker is a demo. A real
+  product needs accounts and roles (who can comment, edit or delete).
+- **Mentions and notifications.** The comment box is plain text, so there are no
+  @mentions, and nobody is notified about new feedback.
+- **More than one image.** The app reviews one built-in image. Uploading images,
+  several pages or versions of a design would come next.
+- **Lots of comments.** Every pin is rendered at once. With hundreds of
+  comments I would cluster nearby pins and only render what is on screen.
+- **Tests in CI.** The unit and Playwright tests run locally. In a real project
+  they would run on every pull request, with a separate Liveblocks test key.
 
 ## AI usage
 
