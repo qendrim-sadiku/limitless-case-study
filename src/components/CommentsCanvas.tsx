@@ -1,6 +1,7 @@
 import {
   useErrorListener,
   useOthers,
+  useRoom,
   useSelf,
   useStatus,
   useThreads,
@@ -26,6 +27,7 @@ import { getUserColor } from "../user-colors";
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 2.5;
 const ZOOM_STEP = 0.25;
+const VIEWPORT_STORAGE_PREFIX = "limitless:canvas-viewport:";
 
 type Pan = {
   x: number;
@@ -49,12 +51,14 @@ type PresenceCursor = Liveblocks["Presence"]["cursor"];
 
 export function CommentsCanvas() {
   const { threads } = useThreads();
+  const room = useRoom();
   const others = useOthers();
   const currentUserId = useSelf((me) => me.id);
   const updateMyPresence = useUpdateMyPresence();
   const connectionStatus = useStatus();
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<Pan>({ x: 0, y: 0 });
+  const [restoredRoomId, setRestoredRoomId] = useState<string | null>(null);
   const [isPanning, setIsPanning] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [operationError, setOperationError] = useState<string | null>(null);
@@ -81,6 +85,42 @@ export function CommentsCanvas() {
     const timeout = window.setTimeout(() => setOperationError(null), 6000);
     return () => window.clearTimeout(timeout);
   }, [operationError]);
+
+  useEffect(() => {
+    const fallback = { pan: { x: 0, y: 0 }, zoom: 1 };
+
+    try {
+      const savedValue = window.localStorage.getItem(
+        `${VIEWPORT_STORAGE_PREFIX}${room.id}`
+      );
+      const savedViewport = savedValue
+        ? parseSavedViewport(savedValue)
+        : fallback;
+
+      setPan(savedViewport?.pan ?? fallback.pan);
+      setZoom(savedViewport?.zoom ?? fallback.zoom);
+    } catch {
+      setPan(fallback.pan);
+      setZoom(fallback.zoom);
+    }
+
+    setRestoredRoomId(room.id);
+  }, [room.id]);
+
+  useEffect(() => {
+    if (restoredRoomId !== room.id) {
+      return;
+    }
+
+    try {
+      window.localStorage.setItem(
+        `${VIEWPORT_STORAGE_PREFIX}${room.id}`,
+        JSON.stringify({ pan, zoom })
+      );
+    } catch {
+      // A blocked or full local store should not stop the canvas from working.
+    }
+  }, [pan, restoredRoomId, room.id, zoom]);
 
   useLayoutEffect(() => {
     const documentElement = documentRef.current;
@@ -390,6 +430,33 @@ export function CommentsCanvas() {
       </div>
     </div>
   );
+}
+
+function parseSavedViewport(value: string): { pan: Pan; zoom: number } | null {
+  try {
+    const saved = JSON.parse(value) as {
+      pan?: { x?: unknown; y?: unknown };
+      zoom?: unknown;
+    };
+
+    if (
+      typeof saved.pan?.x !== "number" ||
+      !Number.isFinite(saved.pan.x) ||
+      typeof saved.pan.y !== "number" ||
+      !Number.isFinite(saved.pan.y) ||
+      typeof saved.zoom !== "number" ||
+      !Number.isFinite(saved.zoom)
+    ) {
+      return null;
+    }
+
+    return {
+      pan: { x: saved.pan.x, y: saved.pan.y },
+      zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, saved.zoom)),
+    };
+  } catch {
+    return null;
+  }
 }
 
 function DemoUserSwitcher() {

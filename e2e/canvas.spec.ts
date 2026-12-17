@@ -237,6 +237,50 @@ test("zooms, clamps limits, pans, and resets the canvas", async ({ page }) => {
   await expect(zoomOut).toBeDisabled();
 });
 
+test("restores the last canvas view after a reload", async ({ page }) => {
+  const url = await openReview(page);
+  const reviewId = new URL(url, "http://localhost").searchParams.get(
+    "reviewId"
+  );
+  const storageKey = `limitless:canvas-viewport:limitless:case-study:${reviewId}`;
+  const artwork = page.getByTestId("artwork");
+  const reset = page.getByRole("button", { name: "Reset canvas view" });
+
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  const bounds = await artwork.boundingBox();
+  expect(bounds).not.toBeNull();
+  const start = {
+    x: bounds!.x + bounds!.width * 0.5,
+    y: bounds!.y + bounds!.height * 0.5,
+  };
+
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 80, start.y + 45, { steps: 5 });
+  await page.mouse.up();
+
+  await expect
+    .poll(() =>
+      page.evaluate((key) => window.localStorage.getItem(key), storageKey)
+    )
+    .toBe(JSON.stringify({ pan: { x: 80, y: 45 }, zoom: 1.25 }));
+
+  await page.reload();
+  await expect(reset).toHaveText("125%");
+  await expect(artwork).toHaveAttribute("style", /80px.*45px.*scale\(1\.25\)/);
+
+  await reset.click();
+  await expect
+    .poll(() =>
+      page.evaluate((key) => window.localStorage.getItem(key), storageKey)
+    )
+    .toBe(JSON.stringify({ pan: { x: 0, y: 0 }, zoom: 1 }));
+
+  await page.reload();
+  await expect(reset).toHaveText("100%");
+  await expect(artwork).toHaveAttribute("style", /0px.*0px.*scale\(1\)/);
+});
+
 test("validates comments and opens threads inward near the right edge", async ({
   page,
 }) => {
