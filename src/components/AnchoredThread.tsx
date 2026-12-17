@@ -29,20 +29,12 @@ import {
 } from "react";
 import { getThreadSide } from "../canvas";
 import { useMaxZIndex } from "../hooks";
+import { getUserColor } from "../user-colors";
 
 type AnchoredThreadProps = {
   position: { x: number; y: number };
   thread: ThreadData;
 };
-
-const COMMENT_COLORS = [
-  { accent: "#5b5cf0", tint: "#f2f2ff" },
-  { accent: "#d84f7e", tint: "#fff1f6" },
-  { accent: "#0f9f83", tint: "#edfbf7" },
-  { accent: "#d97706", tint: "#fff7e8" },
-  { accent: "#1683c7", tint: "#eef8ff" },
-  { accent: "#8b5ac7", tint: "#f7f1ff" },
-] as const;
 
 const ReviewCommentActionsContext = createContext<{
   commentId?: string;
@@ -61,7 +53,7 @@ function ReviewComment(props: CommentProps) {
   const text = isOptimisticComment
     ? actions.optimisticText || ""
     : getCommentText(props.comment.body);
-  const color = getCommentColor(props.comment.userId);
+  const color = getUserColor(props.comment.userId);
   const needsAggressiveWrapping = hasLongToken(text);
   const isEditingThisComment =
     props.comment.id === actions.commentId && actions.isEditing;
@@ -157,7 +149,7 @@ export function AnchoredThread({ position, thread }: AnchoredThreadProps) {
     : getThreadSide(thread.metadata.x);
   const currentZIndex = isOpen ? maxZIndex + 1 : thread.metadata.zIndex || 0;
   const canEdit = firstComment?.userId === currentUserId;
-  const threadColor = getCommentColor(firstComment?.userId || thread.id);
+  const threadColor = getUserColor(firstComment?.userId || thread.id);
 
   useEffect(() => {
     if (!firstComment) {
@@ -456,15 +448,6 @@ export function AnchoredThread({ position, thread }: AnchoredThreadProps) {
       </FloatingThread>
     </ReviewCommentActionsContext.Provider>
   );
-}
-
-function getCommentColor(userId: string) {
-  let hash = 0;
-  for (let index = 0; index < userId.length; index += 1) {
-    hash = (hash * 31 + userId.charCodeAt(index)) >>> 0;
-  }
-
-  return COMMENT_COLORS[hash % COMMENT_COLORS.length];
 }
 
 function useMediaQuery(query: string) {

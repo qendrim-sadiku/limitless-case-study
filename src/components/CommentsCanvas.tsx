@@ -1,10 +1,13 @@
 import {
   useErrorListener,
+  useOthers,
   useSelf,
   useStatus,
   useThreads,
+  useUpdateMyPresence,
 } from "@liveblocks/react/suspense";
 import {
+  CSSProperties,
   PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
@@ -16,8 +19,9 @@ import Image from "next/image";
 import { ChevronDown, ImageOff, Minus, Plus, RotateCcw, X } from "lucide-react";
 import { AnchoredThread } from "./AnchoredThread";
 import { PlaceThreadButton } from "./PlaceThreadButton";
-import { projectImageAnchor } from "../canvas";
+import { getImageAnchor, projectImageAnchor } from "../canvas";
 import { NAMES } from "../database";
+import { getUserColor } from "../user-colors";
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 2.5;
@@ -41,8 +45,12 @@ type CanvasLayout = {
   viewportWidth: number;
 };
 
+type PresenceCursor = Liveblocks["Presence"]["cursor"];
+
 export function CommentsCanvas() {
   const { threads } = useThreads();
+  const others = useOthers();
+  const updateMyPresence = useUpdateMyPresence();
   const connectionStatus = useStatus();
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<Pan>({ x: 0, y: 0 });
@@ -51,6 +59,8 @@ export function CommentsCanvas() {
   const [operationError, setOperationError] = useState<string | null>(null);
   const [canvasLayout, setCanvasLayout] = useState<CanvasLayout | null>(null);
   const panSession = useRef<PanSession | null>(null);
+  const pendingCursor = useRef<PresenceCursor>(null);
+  const cursorFrame = useRef<number | null>(null);
   const documentRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
 
@@ -112,6 +122,55 @@ export function CommentsCanvas() {
     setPan({ x: 0, y: 0 });
     setZoom(1);
   }, []);
+
+  const publishCursor = useCallback(
+    (cursor: PresenceCursor) => {
+      pendingCursor.current = cursor;
+
+      if (cursorFrame.current !== null) {
+        return;
+      }
+
+      cursorFrame.current = window.requestAnimationFrame(() => {
+        cursorFrame.current = null;
+        updateMyPresence({ cursor: pendingCursor.current });
+      });
+    },
+    [updateMyPresence]
+  );
+
+  const handleCursorMove = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      const imageBounds = documentRef.current?.getBoundingClientRect();
+      const viewportBounds = viewportRef.current?.getBoundingClientRect();
+      const imageAnchor = imageBounds
+        ? getImageAnchor({ x: event.clientX, y: event.clientY }, imageBounds)
+        : null;
+
+      if (imageAnchor) {
+        publishCursor({ space: "image", ...imageAnchor });
+        return;
+      }
+
+      if (viewportBounds) {
+        publishCursor({
+          space: "viewport",
+          x: (event.clientX - viewportBounds.left) / viewportBounds.width,
+          y: (event.clientY - viewportBounds.top) / viewportBounds.height,
+        });
+      }
+    },
+    [publishCursor]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (cursorFrame.current !== null) {
+        window.cancelAnimationFrame(cursorFrame.current);
+      }
+      updateMyPresence({ cursor: null });
+    };
+  }, [updateMyPresence]);
 
   const handlePanStart = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -177,6 +236,8 @@ export function CommentsCanvas() {
       <div
         className="canvas-viewport"
         aria-label="Collaborative image canvas"
+        onPointerLeave={() => publishCursor(null)}
+        onPointerMove={handleCursorMove}
         ref={viewportRef}
       >
         <div className="canvas-reviewer-control">
@@ -234,6 +295,53 @@ export function CommentsCanvas() {
                   thread={thread}
                 />
               ))
+            : null}
+        </div>
+
+        <div aria-hidden className="collaborator-cursors">
+          {canvasLayout
+            ? others.map((other) => {
+                const cursor = other.presence.cursor;
+                if (!cursor) {
+                  return null;
+                }
+
+                const position =
+                  cursor.space === "image"
+                    ? projectImageAnchor(cursor, {
+                        ...canvasLayout,
+                        panX: pan.x,
+                        panY: pan.y,
+                        zoom,
+                      })
+                    : {
+                        x: cursor.x * canvasLayout.viewportWidth,
+                        y: cursor.y * canvasLayout.viewportHeight,
+                      };
+                const userId = other.id || `connection-${other.connectionId}`;
+                const color = getUserColor(userId);
+
+                return (
+                  <div
+                    className="collaborator-cursor"
+                    data-space={cursor.space}
+                    data-testid="collaborator-cursor"
+                    key={other.connectionId}
+                    style={
+                      {
+                        "--cursor-color": color.accent,
+                        left: position.x,
+                        top: position.y,
+                      } as CSSProperties
+                    }
+                  >
+                    <svg aria-hidden viewBox="0 0 24 30">
+                      <path d="M2.1 2.3 21 15.1l-8.1 1.7-4.5 7.5z" />
+                    </svg>
+                    <span>{other.info?.name || "Collaborator"}</span>
+                  </div>
+                );
+              })
             : null}
         </div>
 

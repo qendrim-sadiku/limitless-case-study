@@ -12,7 +12,7 @@ export default function Page() {
   const roomId = useReviewRoomId();
 
   return (
-    <RoomProvider id={roomId}>
+    <RoomProvider id={roomId} initialPresence={{ cursor: null }}>
       <ErrorBoundary
         fallbackRender={({ resetErrorBoundary }) => (
           <div className="error" role="alert">

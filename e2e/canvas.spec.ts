@@ -63,6 +63,26 @@ async function relativeAnchorPosition(page: Page) {
   };
 }
 
+async function relativeCollaboratorCursorPosition(page: Page) {
+  const artwork = await page.getByTestId("artwork").boundingBox();
+  const viewport = await page
+    .getByLabel("Collaborative image canvas")
+    .boundingBox();
+  const position = await page
+    .getByTestId("collaborator-cursor")
+    .evaluate((node) => ({
+      x: Number.parseFloat((node as HTMLElement).style.left),
+      y: Number.parseFloat((node as HTMLElement).style.top),
+    }));
+  expect(artwork).not.toBeNull();
+  expect(viewport).not.toBeNull();
+
+  return {
+    x: (viewport!.x + position.x - artwork!.x) / artwork!.width,
+    y: (viewport!.y + position.y - artwork!.y) / artwork!.height,
+  };
+}
+
 test("loads a responsive collaborative workspace", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openReview(page);
@@ -408,6 +428,39 @@ test("synchronizes new comments between two tabs", async ({
   const secondPage = await browser.newPage();
   await openReview(secondPage, `${url}&user=1`);
   await expect(secondPage.getByTestId("comment-anchor")).toHaveCount(0);
+
+  const artwork = await page.getByTestId("artwork").boundingBox();
+  expect(artwork).not.toBeNull();
+  await page.mouse.move(
+    artwork!.x + artwork!.width * 0.65,
+    artwork!.y + artwork!.height * 0.55
+  );
+  const remoteCursor = secondPage.getByTestId("collaborator-cursor");
+  await expect(remoteCursor).toContainText("Charlie Layne", {
+    timeout: 15_000,
+  });
+  const cursorBeforeZoom = await relativeCollaboratorCursorPosition(secondPage);
+  expect(cursorBeforeZoom.x).toBeCloseTo(0.65, 2);
+  expect(cursorBeforeZoom.y).toBeCloseTo(0.55, 2);
+
+  await secondPage.getByRole("button", { name: "Zoom in" }).click();
+  const cursorAfterZoom = await relativeCollaboratorCursorPosition(secondPage);
+  expect(cursorAfterZoom.x).toBeCloseTo(cursorBeforeZoom.x, 2);
+  expect(cursorAfterZoom.y).toBeCloseTo(cursorBeforeZoom.y, 2);
+  await secondPage.getByRole("button", { name: "Reset canvas view" }).click();
+
+  const viewport = await page
+    .getByLabel("Collaborative image canvas")
+    .boundingBox();
+  expect(viewport).not.toBeNull();
+  await page.mouse.move(viewport!.x + 24, viewport!.y + 90);
+  await expect(remoteCursor).toContainText("Charlie Layne", {
+    timeout: 15_000,
+  });
+  await expect(remoteCursor).toHaveAttribute("data-space", "viewport");
+
+  await page.mouse.move(10, 10);
+  await expect(remoteCursor).toHaveCount(0, { timeout: 15_000 });
 
   await createComment(page, { text: "Realtime feedback", x: 0.55, y: 0.6 });
   await expect(secondPage.getByTestId("comment-anchor")).toHaveCount(1, {

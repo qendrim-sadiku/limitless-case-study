@@ -1,5 +1,11 @@
 declare global {
   interface Liveblocks {
+    Presence: {
+      cursor:
+        | { space: "image"; x: number; y: number }
+        | { space: "viewport"; x: number; y: number }
+        | null;
+    };
     // Custom user info set when authenticating with a secret key
     UserMeta: {
       id: string; // Accessible through `user.id`
