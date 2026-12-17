@@ -18,6 +18,7 @@ For a plain-language explanation of the implementation, see
   rightmost 30% of the image.
 - Pan with pointer drag and zoom from 50% to 250%, with a one-click reset.
 - Synchronize new comments and edits between connected clients with Liveblocks.
+- Show each connected reviewer’s live, named cursor on the same image detail.
 - Switch between named demo reviewers to verify attribution and ownership.
 - Edit or delete an existing comment through an ownership-checked server endpoint.
 - Match each author, pin, avatar, and open card with a stable identifying color.
@@ -122,7 +123,8 @@ for each test, and covers:
 - empty-comment validation and left/right thread placement;
 - anchor geometry after zooming and panning;
 - comment editing, deletion, and server persistence; and
-- realtime synchronization and attribution between two named reviewers.
+- realtime comments, live cursor presence, and attribution between two named
+  reviewers.
 
 The end-to-end suite requires `.env.local` and network access to Liveblocks.
 Failure traces, screenshots, and videos are retained under ignored test-output
@@ -200,6 +202,8 @@ an optimistically created thread has not yet reached the Liveblocks REST API.
   are personal viewport concerns.
 - Thread content and anchor metadata are Liveblocks state because collaborators
   must share them.
+- Live cursor coordinates use Liveblocks Presence and disappear when the pointer
+  leaves the canvas.
 - Pure geometry is framework-independent and unit tested.
 
 ## Error handling
@@ -224,6 +228,7 @@ src/app/api/liveblocks-auth/       Exact-room Liveblocks authorization
 src/components/                    Canvas, placement, thread, and loading UI
 src/canvas.ts                      Pure anchor and alignment rules
 src/canvas.test.ts                 Vitest unit coverage
+src/user-colors.ts                 Stable colors for authors and live cursors
 RESPONSE.md                        Part A product-thinking response
 ```
 

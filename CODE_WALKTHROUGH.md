@@ -14,6 +14,7 @@ Liveblocks owns the shared thread data and realtime updates. React owns temporar
 interface state such as the zoom level, current pan offset, an open editor, and a
 delete confirmation. Editing and deleting go through a server route so the secret
 Liveblocks key never reaches the browser and ownership is checked before a change.
+Liveblocks Presence also carries each connected reviewer’s temporary cursor.
 
 The optional product response is in `RESPONSE.md`. Unit tests cover the coordinate
 rules, and Playwright covers the real browser workflows, including two connected
@@ -35,6 +36,8 @@ pages.
    into the current viewport. `AnchoredThread` renders the pin and comment card.
 7. Liveblocks broadcasts a created, edited, or deleted thread to other clients in
    the same room.
+8. Pointer movement publishes an image-relative Presence coordinate, which other
+   clients render with that reviewer’s name and color.
 
 ## The hardest part: keeping a pin attached
 
@@ -95,6 +98,19 @@ values. React state stores short-lived UI details that do not need synchronizati
 This avoids duplicating Liveblocks data in another global store. `useThreads`
 causes the canvas to update when shared data changes, while `useMaxZIndex` derives
 which thread should appear on top.
+
+## Live collaborator cursors
+
+Over the artwork, cursor Presence uses the same normalized image coordinates as
+comment anchors. Raw screen pixels would point to the wrong place when two
+reviewers have different screen sizes or zoom levels, so each receiver projects
+that coordinate through their own pan and zoom. Over the surrounding canvas, the
+cursor uses normalized viewport coordinates so it remains visible everywhere.
+Presence is temporary rather than persisted: the cursor becomes `null` when the
+pointer leaves the canvas and Liveblocks removes it when the reviewer disconnects.
+
+Pointer updates are batched through `requestAnimationFrame` before being sent. The
+cursor has no pointer events, so it cannot block comments, panning, or controls.
 
 ## Creating, editing, and deleting comments
 
@@ -160,6 +176,7 @@ real authentication. The server-side ownership boundary would stay the same.
   optimistic text, long-text behavior, and per-author colors.
 - `src/canvas.ts`: pure coordinate conversion and side-selection rules.
 - `src/hooks.ts`: derives the highest thread z-index.
+- `src/user-colors.ts`: assigns the same stable palette to author UI and cursors.
 - `src/styles/globals.css`: responsive layout, transitions, and component states.
 - `src/canvas.test.ts`: unit tests for bounds, normalized anchors, projection, and
   the 70% flip threshold.
@@ -178,7 +195,7 @@ Playwright also exposed pointer-event problems where Edit/Delete could close the
 popover before the action ran, and a canvas transition that made panning unreliable.
 The suite now checks placement cancellation, empty input, side flipping, zoom
 limits, pan/reset, anchor geometry, mobile bounds, long text, edit/delete, and
-two-page realtime creation by two named reviewers.
+two-page realtime creation and cursor Presence by two named reviewers.
 
 Manual review caught the visual issues that assertions alone do not judge well:
 cramped spacing, cards colliding with avatars, inconsistent action states, text
@@ -211,8 +228,10 @@ management tests, and make the artwork configurable rather than fixed.
 2. Pan and zoom, showing that the pin stays on the same image feature and remains
    sharp.
 3. Open a second tab with the same `reviewId` and show realtime creation.
-4. Edit in the first tab: the text changes immediately and then appears in the
+4. Move the pointer over the artwork and show the named cursor following the same
+   image detail in the second tab, even after zooming there.
+5. Edit in the first tab: the text changes immediately and then appears in the
    second tab.
-5. Delete with the custom confirmation and show it disappear in both tabs.
-6. Resize to mobile and show that the card stays inside the viewport and long text
+6. Delete with the custom confirmation and show it disappear in both tabs.
+7. Resize to mobile and show that the card stays inside the viewport and long text
    offers Show more/less.
