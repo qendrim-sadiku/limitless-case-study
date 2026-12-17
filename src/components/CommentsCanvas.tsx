@@ -170,7 +170,6 @@ export function CommentsCanvas() {
         </div>
         <div className="canvas-header-actions">
           <p className="canvas-hint">Place feedback directly on the artwork</p>
-          <DemoUserSwitcher />
           <ConnectionStatus status={connectionStatus} />
         </div>
       </header>
@@ -180,6 +179,10 @@ export function CommentsCanvas() {
         aria-label="Collaborative image canvas"
         ref={viewportRef}
       >
+        <div className="canvas-reviewer-control">
+          <DemoUserSwitcher />
+        </div>
+
         <div
           className="canvas-document"
           data-panning={isPanning || undefined}

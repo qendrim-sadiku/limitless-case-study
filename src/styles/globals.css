@@ -98,19 +98,28 @@ body {
   gap: 14px;
 }
 
+.canvas-reviewer-control {
+  position: absolute;
+  z-index: 30;
+  top: 16px;
+  left: 16px;
+}
+
 .demo-user-switcher {
   position: relative;
-  min-width: 178px;
-  height: 44px;
-  padding: 5px 32px 5px 6px;
+  min-width: 194px;
+  height: 50px;
+  padding: 6px 34px 6px 7px;
   display: inline-flex;
   align-items: center;
   gap: 9px;
   color: #343946;
-  background: #fff;
-  border: 1px solid #dfe3ea;
-  border-radius: 12px;
-  box-shadow: 0 3px 12px rgb(24 28 45 / 7%);
+  background: linear-gradient(135deg, #fff, #f7f7ff);
+  border: 1px solid #c9c9fa;
+  border-radius: 14px;
+  box-shadow:
+    0 8px 24px rgb(54 57 180 / 15%),
+    0 0 0 3px rgb(99 102 241 / 8%);
   cursor: pointer;
   transition:
     border-color 160ms ease,
@@ -119,8 +128,10 @@ body {
 }
 
 .demo-user-switcher:hover {
-  border-color: #b9bcf5;
-  box-shadow: 0 5px 16px rgb(54 57 180 / 12%);
+  border-color: #8f90ee;
+  box-shadow:
+    0 10px 28px rgb(54 57 180 / 20%),
+    0 0 0 4px rgb(99 102 241 / 10%);
   transform: translateY(-1px);
 }
 
@@ -130,8 +141,8 @@ body {
 }
 
 .demo-user-switcher > img {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   flex: none;
   object-fit: cover;
   border: 2px solid #fff;
@@ -148,18 +159,18 @@ body {
 }
 
 .demo-user-copy span {
-  color: var(--muted);
-  font-size: 9px;
+  color: #5b5cf0;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
 }
 
 .demo-user-copy strong {
-  max-width: 102px;
+  max-width: 112px;
   margin-top: 2px;
   overflow: hidden;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 720;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1052,12 +1063,18 @@ body {
   }
 
   .demo-user-switcher {
-    min-width: 148px;
-    height: 42px;
+    min-width: 156px;
+    height: 46px;
+    padding: 5px 30px 5px 6px;
+  }
+
+  .demo-user-switcher > img {
+    width: 34px;
+    height: 34px;
   }
 
   .demo-user-copy strong {
-    max-width: 76px;
+    max-width: 82px;
   }
 
   .connection-status {
