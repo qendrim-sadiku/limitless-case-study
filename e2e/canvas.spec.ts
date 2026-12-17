@@ -477,7 +477,7 @@ test("synchronizes new comments between two tabs", async ({
   await expect(remoteCursor).toHaveAttribute("data-space", "viewport");
 
   await page.mouse.move(10, 10);
-  await expect(remoteCursor).toHaveCount(0, { timeout: 15_000 });
+  await expect(remoteCursor).toContainText("Charlie Layne");
 
   await createComment(page, { text: "Realtime feedback", x: 0.55, y: 0.6 });
   await expect(secondPage.getByTestId("comment-anchor")).toHaveCount(1, {
@@ -537,4 +537,41 @@ test("filters duplicate identities and removes cursors after disconnect", async 
   await expect(differentUserCursor).toHaveCount(0, { timeout: 15_000 });
   await sameUserPage.close();
   await differentUserPage.close();
+});
+
+test("keeps multiple reviewers visible while switching browser windows", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(45_000);
+  const url = await openReview(page);
+  const secondReviewer = await browser.newPage();
+  const thirdReviewer = await browser.newPage();
+  await openReview(secondReviewer, `${url}&user=1`);
+  await openReview(thirdReviewer, `${url}&user=2`);
+
+  const secondArtwork = await secondReviewer
+    .getByTestId("artwork")
+    .boundingBox();
+  expect(secondArtwork).not.toBeNull();
+  await secondReviewer.mouse.move(
+    secondArtwork!.x + secondArtwork!.width * 0.35,
+    secondArtwork!.y + secondArtwork!.height * 0.4
+  );
+  await secondReviewer.mouse.move(10, 10);
+
+  const thirdArtwork = await thirdReviewer.getByTestId("artwork").boundingBox();
+  expect(thirdArtwork).not.toBeNull();
+  await thirdReviewer.mouse.move(
+    thirdArtwork!.x + thirdArtwork!.width * 0.7,
+    thirdArtwork!.y + thirdArtwork!.height * 0.55
+  );
+
+  const cursors = page.getByTestId("collaborator-cursor");
+  await expect(cursors).toHaveCount(2, { timeout: 15_000 });
+  await expect(cursors.filter({ hasText: "Mislav Abha" })).toHaveCount(1);
+  await expect(cursors.filter({ hasText: "Tatum Paolo" })).toHaveCount(1);
+
+  await secondReviewer.close();
+  await thirdReviewer.close();
 });

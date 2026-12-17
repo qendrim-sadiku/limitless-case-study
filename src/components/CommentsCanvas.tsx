@@ -165,19 +165,11 @@ export function CommentsCanvas() {
   );
 
   useEffect(() => {
-    const clearCursor = () => {
+    return () => {
       if (cursorFrame.current !== null) {
         window.cancelAnimationFrame(cursorFrame.current);
-        cursorFrame.current = null;
       }
-      pendingCursor.current = null;
       updateMyPresence({ cursor: null });
-    };
-
-    window.addEventListener("pagehide", clearCursor);
-    return () => {
-      window.removeEventListener("pagehide", clearCursor);
-      clearCursor();
     };
   }, [updateMyPresence]);
 
@@ -245,7 +237,6 @@ export function CommentsCanvas() {
       <div
         className="canvas-viewport"
         aria-label="Collaborative image canvas"
-        onPointerLeave={() => publishCursor(null)}
         onPointerMove={handleCursorMove}
         ref={viewportRef}
       >
