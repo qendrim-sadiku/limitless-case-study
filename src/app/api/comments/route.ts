@@ -1,5 +1,6 @@
 import { Liveblocks } from "@liveblocks/node";
 import { NextRequest, NextResponse } from "next/server";
+import { MAX_COMMENT_LENGTH } from "../../../comment-limits";
 
 type CommentIdentifiers = {
   commentId: string;
@@ -21,7 +22,7 @@ export async function PATCH(request: NextRequest) {
     !identifiers ||
     typeof text !== "string" ||
     !text.trim() ||
-    text.trim().length > 2_000
+    text.trim().length > MAX_COMMENT_LENGTH
   ) {
     return new NextResponse("Invalid comment edit", { status: 400 });
   }

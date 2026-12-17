@@ -11,7 +11,10 @@ function getUser(userId: string) {
     return;
   }
 
-  const userIndex = Number(userId.replace(/^\D+/g, "")) ?? 0;
+  const userIndex = Number(userId.slice("user-".length));
+  if (!Number.isInteger(userIndex) || !NAMES[userIndex]) {
+    return;
+  }
 
   return {
     name: NAMES[userIndex],
