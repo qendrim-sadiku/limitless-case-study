@@ -6,6 +6,8 @@ zoom the canvas, see changes from other tabs in realtime, and edit their own
 comments.
 
 The optional product-thinking exercise is complete in [RESPONSE.md](RESPONSE.md).
+For a plain-language explanation of the implementation, see
+[CODE_WALKTHROUGH.md](CODE_WALKTHROUGH.md).
 
 ## Features
 
@@ -16,6 +18,7 @@ The optional product-thinking exercise is complete in [RESPONSE.md](RESPONSE.md)
   rightmost 30% of the image.
 - Pan with pointer drag and zoom from 50% to 250%, with a one-click reset.
 - Synchronize new comments and edits between connected clients with Liveblocks.
+- Switch between named demo reviewers to verify attribution and ownership.
 - Edit or delete an existing comment through an ownership-checked server endpoint.
 - Match each author, pin, avatar, and open card with a stable identifying color.
 - Detect clipped comment text from its rendered size and offer Show more/less.
@@ -82,12 +85,12 @@ The optional product-thinking exercise is complete in [RESPONSE.md](RESPONSE.md)
 
 ## How to use it
 
-1. Select **Comment**.
-2. Click a point inside the artwork.
+1. Choose a name from **Reviewing as** to select a demo reviewer.
+2. Select **Comment**, then click a point inside the artwork.
 3. Enter feedback and select **Post comment**.
 4. Drag the artwork to pan. Use the bottom controls to zoom or reset the view.
-5. Select a pin to open its compact thread. Use **Edit** or **Delete** for
-   feedback created by the demo user.
+5. Select a pin to open its compact thread. **Edit** and **Delete** appear only
+   for feedback created by the selected reviewer.
 
 Add `?reviewId=your-review-name` to the URL to create or reopen an isolated
 review room. Without it, the app uses the `default` review room.
@@ -119,7 +122,7 @@ for each test, and covers:
 - empty-comment validation and left/right thread placement;
 - anchor geometry after zooming and panning;
 - comment editing, deletion, and server persistence; and
-- realtime synchronization between two browser pages.
+- realtime synchronization and attribution between two named reviewers.
 
 The end-to-end suite requires `.env.local` and network access to Liveblocks.
 Failure traces, screenshots, and videos are retained under ignored test-output
@@ -173,13 +176,12 @@ fast unit tests.
 ### Realtime rooms and authentication
 
 Rooms use `limitless:case-study:<reviewId>`. The auth handler validates the
-requested prefix and grants access only to that exact room. The case study uses
-one stable demo identity so reconnects and duplicate development requests do not
-change the current user.
+requested prefix and grants access only to that exact room. **Reviewing as** lets
+the demo authenticate as one of the sample users, so two separate browser
+sessions can visibly collaborate as different people.
 
-In a production product, the stable demo identity would be replaced with the
-application's authenticated account and authorization rules. The edit endpoint
-would also use that session rather than the known demo user.
+In a production product, this explicit demo selector and cookie would be replaced
+with the application's signed-in account and authorization rules.
 
 ### Comment creation and editing
 
@@ -188,9 +190,9 @@ Liveblocks' `useCreateThread` hook. Liveblocks remains the source of truth for
 thread data and realtime updates.
 
 Edits go through `/api/comments`, which keeps the secret key on the server,
-validates the room and identifiers, and verifies that the demo user created the
-comment. A short bounded retry handles the brief interval in which an
-optimistically created thread has not yet reached the Liveblocks REST API.
+validates the room and identifiers, and verifies that the selected reviewer
+created the comment. A short bounded retry handles the brief interval in which
+an optimistically created thread has not yet reached the Liveblocks REST API.
 
 ### State boundaries
 
@@ -227,9 +229,9 @@ RESPONSE.md                        Part A product-thinking response
 
 ## Tradeoffs
 
-- Authentication is intentionally a stable demo user, not a complete login
-  system. The room and ownership checks still demonstrate where authorization
-  belongs.
+- Authentication is intentionally a reviewer selector, not a complete login
+  system. It makes multi-user attribution testable while the room and ownership
+  checks demonstrate where real authorization belongs.
 - The task focuses on one image and first-level anchored feedback. Replies,
   attachments, moderation, and room administration are outside this case study.
 - Playwright creates isolated remote test rooms rather than deleting shared data,
@@ -237,27 +239,16 @@ RESPONSE.md                        Part A product-thinking response
 
 ## AI usage
 
-I used **OpenAI Codex** to analyze the starter, plan and review the implementation,
-write React/TypeScript and CSS, and create the Vitest and Playwright coverage. I
-kept the decisions explainable and verified every change with type checking,
-formatting, unit tests, and browser tests.
+I used **OpenAI Codex** to inspect the starter, discuss the architecture, help write
+and refine the React/TypeScript/CSS, and create Vitest and Playwright tests. I
+reviewed the changes and verified them with type checking, formatting, unit tests,
+browser tests, and manual desktop/mobile checks.
 
-The main corrections were:
-
-- Playwright caught an edit that looked successful locally but was not persisted
-  for a second browser.
-- Playwright exposed pointer-event failures in Edit/Delete and a canvas transition
-  that interfered with panning.
-- Mobile review found cards leaving the viewport or colliding with their pins.
-- Long comments needed measured Show more behavior and better wrapping for long
-  unbroken text.
-- Edit, delete, save, and confirmation states needed consistent spacing and button
-  behavior.
-- Avatar pins had to move outside the scaled canvas to remain sharp while zooming.
-
-One thing the AI got wrong was treating “compact” as automatically good UI. Manual
-review showed that a technically responsive card could still feel cramped or
-detached, so I increased spacing and simplified the interaction states.
+One thing the AI initially got wrong was keeping an edit only in local UI state:
+the card looked updated, but another browser still received the old Liveblocks
+text. Playwright exposed this, so I changed edit/delete to use an ownership-checked
+server endpoint and kept optimistic UI only for immediate feedback. I also manually
+corrected the mobile card placement, spacing, and long-text behavior.
 
 ## Attribution
 
