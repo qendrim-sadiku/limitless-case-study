@@ -102,6 +102,23 @@ test("loads a responsive collaborative workspace", async ({ page }) => {
   expect(reviewerControl!.x).toBeGreaterThanOrEqual(0);
   expect(reviewerControl!.x + reviewerControl!.width).toBeLessThanOrEqual(390);
 
+  const liveStatus = await page.locator(".connection-status").boundingBox();
+  const liveDot = await page.locator(".connection-status span").boundingBox();
+  expect(liveStatus).not.toBeNull();
+  expect(liveDot).not.toBeNull();
+  expect(
+    Math.abs(
+      liveStatus!.x + liveStatus!.width / 2 - (liveDot!.x + liveDot!.width / 2)
+    )
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(
+      liveStatus!.y +
+        liveStatus!.height / 2 -
+        (liveDot!.y + liveDot!.height / 2)
+    )
+  ).toBeLessThanOrEqual(1);
+
   const viewport = await page
     .getByLabel("Collaborative image canvas")
     .boundingBox();
@@ -488,4 +505,36 @@ test("synchronizes new comments between two tabs", async ({
     page.locator(".lb-comment-author", { hasText: "Mislav Abha" })
   ).toBeVisible();
   await secondPage.close();
+});
+
+test("filters duplicate identities and removes cursors after disconnect", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(45_000);
+  const url = await openReview(page);
+  const sameUserPage = await browser.newPage();
+  const differentUserPage = await browser.newPage();
+  await openReview(sameUserPage, url);
+  await openReview(differentUserPage, `${url}&user=1`);
+
+  const artwork = await page.getByTestId("artwork").boundingBox();
+  expect(artwork).not.toBeNull();
+  await page.mouse.move(
+    artwork!.x + artwork!.width * 0.4,
+    artwork!.y + artwork!.height * 0.45
+  );
+
+  await expect(sameUserPage.getByTestId("collaborator-cursor")).toHaveCount(0);
+  const differentUserCursor = differentUserPage.getByTestId(
+    "collaborator-cursor"
+  );
+  await expect(differentUserCursor).toContainText("Charlie Layne", {
+    timeout: 15_000,
+  });
+
+  await page.close();
+  await expect(differentUserCursor).toHaveCount(0, { timeout: 15_000 });
+  await sameUserPage.close();
+  await differentUserPage.close();
 });

@@ -50,6 +50,7 @@ type PresenceCursor = Liveblocks["Presence"]["cursor"];
 export function CommentsCanvas() {
   const { threads } = useThreads();
   const others = useOthers();
+  const currentUserId = useSelf((me) => me.id);
   const updateMyPresence = useUpdateMyPresence();
   const connectionStatus = useStatus();
   const [zoom, setZoom] = useState(1);
@@ -164,11 +165,19 @@ export function CommentsCanvas() {
   );
 
   useEffect(() => {
-    return () => {
+    const clearCursor = () => {
       if (cursorFrame.current !== null) {
         window.cancelAnimationFrame(cursorFrame.current);
+        cursorFrame.current = null;
       }
+      pendingCursor.current = null;
       updateMyPresence({ cursor: null });
+    };
+
+    window.addEventListener("pagehide", clearCursor);
+    return () => {
+      window.removeEventListener("pagehide", clearCursor);
+      clearCursor();
     };
   }, [updateMyPresence]);
 
@@ -302,7 +311,7 @@ export function CommentsCanvas() {
           {canvasLayout
             ? others.map((other) => {
                 const cursor = other.presence.cursor;
-                if (!cursor) {
+                if (!cursor || other.id === currentUserId) {
                   return null;
                 }
 
