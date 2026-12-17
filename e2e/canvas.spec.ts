@@ -231,12 +231,22 @@ test("keeps an anchor fixed to the image through zoom and pan", async ({
   await createComment(page, { text: "Stable anchor", x: 0.42, y: 0.35 });
   await page.keyboard.press("Escape");
 
+  const anchor = page.getByTestId("comment-anchor");
+  expect(
+    await anchor.evaluate((node) => Boolean(node.closest(".canvas-document")))
+  ).toBe(false);
   const before = await relativeAnchorPosition(page);
   expect(before.x).toBeCloseTo(0.42, 2);
   expect(before.y).toBeCloseTo(0.35, 2);
 
   await page.getByRole("button", { name: "Zoom in" }).click();
   await page.getByRole("button", { name: "Zoom in" }).click();
+  expect(
+    await anchor.evaluate((node) => {
+      const transform = getComputedStyle(node).transform;
+      return transform === "none" ? 1 : new DOMMatrix(transform).a;
+    })
+  ).toBeCloseTo(1, 3);
 
   const artwork = page.getByTestId("artwork");
   const bounds = await artwork.boundingBox();

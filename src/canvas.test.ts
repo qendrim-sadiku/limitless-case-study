@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getImageAnchor, getThreadSide } from "./canvas";
+import { getImageAnchor, getThreadSide, projectImageAnchor } from "./canvas";
 
 describe("getImageAnchor", () => {
   const bounds = {
@@ -54,5 +54,41 @@ describe("getThreadSide", () => {
   it("opens inward near the right edge", () => {
     expect(getThreadSide(0.7)).toBe("left");
     expect(getThreadSide(0.95)).toBe("left");
+  });
+});
+
+describe("projectImageAnchor", () => {
+  it("projects a normalized anchor into the unscaled viewport overlay", () => {
+    expect(
+      projectImageAnchor(
+        { x: 0.75, y: 0.25 },
+        {
+          imageHeight: 400,
+          imageWidth: 600,
+          panX: 40,
+          panY: -20,
+          viewportHeight: 800,
+          viewportWidth: 1000,
+          zoom: 1.5,
+        }
+      )
+    ).toEqual({ x: 765, y: 230 });
+  });
+
+  it("keeps the center anchor aligned with pan at every zoom", () => {
+    expect(
+      projectImageAnchor(
+        { x: 0.5, y: 0.5 },
+        {
+          imageHeight: 400,
+          imageWidth: 600,
+          panX: 24,
+          panY: 18,
+          viewportHeight: 600,
+          viewportWidth: 800,
+          zoom: 2.5,
+        }
+      )
+    ).toEqual({ x: 424, y: 318 });
   });
 });
