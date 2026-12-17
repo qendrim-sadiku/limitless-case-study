@@ -14,7 +14,19 @@ export function Providers({ children }: PropsWithChildren) {
           body: JSON.stringify({ room, user }),
         });
 
+        if (response.status === 401 || response.status === 403) {
+          // "forbidden" tells Liveblocks to stop retrying: a missing or
+          // rejected key will not fix itself, so the UI can show why instead
+          // of spinning forever.
+          return {
+            error: "forbidden",
+            reason: (await response.text()) || "Access denied",
+          };
+        }
+
         if (!response.ok) {
+          // Anything else (5xx, network) may be temporary, so let Liveblocks
+          // retry with its built-in backoff.
           throw new Error("Liveblocks authentication failed");
         }
 
