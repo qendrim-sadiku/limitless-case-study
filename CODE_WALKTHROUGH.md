@@ -10,8 +10,10 @@ image and attaches a Liveblocks comment there. I save that position as a percent
 of the image instead of a screen pixel. That is why the pin stays attached when the
 screen changes or someone pans and zooms.
 
-Liveblocks owns the shared comments and realtime updates. React handles temporary
+Liveblocks owns the shared comments and realtime updates. React handles personal
 interface details such as zoom, pan, the open editor, and delete confirmation.
+The current pan and zoom are also saved in local storage, so refreshing the same
+review returns the reviewer to the canvas position they left.
 Edits and deletes go through a server route, which keeps the Liveblocks secret out
 of the browser and checks ownership before changing anything. Liveblocks Presence
 carries the temporary collaborator cursors.
@@ -98,6 +100,11 @@ values. React state stores short-lived UI details that do not need synchronizati
 This avoids duplicating Liveblocks data in another global store. `useThreads`
 causes the canvas to update when shared data changes, while `useMaxZIndex` derives
 which thread should appear on top.
+
+Pan and zoom are saved under the Liveblocks room ID. That keeps the view personal
+to this browser and prevents one review's position from leaking into another. A
+bad or outdated stored value falls back to the centered 100% view, and Reset saves
+that centered view as the new preference.
 
 ## Live collaborator cursors
 
@@ -209,8 +216,9 @@ delays the request on purpose to prove that the first page still updates right a
 Playwright also exposed pointer-event problems where Edit/Delete could close the
 popover before the action ran, and a canvas transition that made panning unreliable.
 The suite now checks placement cancellation, empty input, side flipping, zoom
-limits, pan/reset, anchor geometry, mobile bounds, long text, edit/delete, and
-two-page realtime creation and cursor Presence by two named reviewers.
+limits, pan/reset and reload restoration, anchor geometry, mobile bounds, long
+text, edit/delete, and two-page realtime creation and cursor Presence by two
+named reviewers.
 
 The first cursor test missed something very ordinary: every Playwright page had
 its own virtual mouse, but I only have one real mouse when I test three windows.

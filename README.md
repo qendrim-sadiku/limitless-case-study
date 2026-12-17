@@ -16,7 +16,8 @@ For a plain-language explanation of the implementation, see
   viewport sizes, zoom levels, and pan positions.
 - Open threads to the right by default and inward to the left for anchors in the
   rightmost 30% of the image.
-- Pan with pointer drag and zoom from 50% to 250%, with a one-click reset.
+- Pan with pointer drag and zoom from 50% to 250%, with a one-click reset. The
+  browser remembers each review's last canvas view after a refresh.
 - Synchronize new comments and edits between connected clients with Liveblocks.
 - Show each connected reviewer’s live, named cursor on the same image detail.
 - Switch between named demo reviewers to verify attribution and ownership.
@@ -90,6 +91,7 @@ For a plain-language explanation of the implementation, see
 2. Select **Comment**, then click a point inside the artwork.
 3. Enter feedback and select **Post comment**.
 4. Drag the artwork to pan. Use the bottom controls to zoom or reset the view.
+   Pan and zoom are remembered in this browser for each review room.
 5. Select a pin to open its compact thread. **Edit** and **Delete** appear only
    for feedback created by the selected reviewer.
 
@@ -119,7 +121,7 @@ for each test, and covers:
 
 - responsive rendering and connection readiness;
 - placement cancellation and outside-image rejection;
-- zoom limits, pan, and viewport reset;
+- zoom limits, pan, viewport reset, and restoration after a reload;
 - empty-comment validation and left/right thread placement;
 - anchor geometry after zooming and panning;
 - comment editing, deletion, and server persistence; and
@@ -212,7 +214,9 @@ an optimistically created thread has not yet reached the Liveblocks REST API.
 ### State boundaries
 
 - Pan, zoom, placement, and open/edit UI state are local React state because they
-  are personal viewport concerns.
+  are personal viewport concerns. Pan and zoom are also saved in local storage by
+  room ID, so a refresh restores the reviewer's view without syncing it to anyone
+  else.
 - Thread content and anchor metadata are Liveblocks state because collaborators
   must share them.
 - Live cursor coordinates use Liveblocks Presence. The last canvas position stays
